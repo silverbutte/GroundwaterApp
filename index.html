@@ -926,6 +926,7 @@ function updateTokenButton(){
   btn.classList.toggle('attn',!saved);
   const t=saved?'Geokon API token (saved)':'Enter Geokon API token'; btn.title=t; btn.setAttribute('aria-label',t);
 }
+const isTokenError=msg=>/token|auth|unauthori[sz]ed|forbidden|credential|permission|access denied|api ?key/i.test(String(msg||''));
 function setTokenStatus(text,isErr=false){ const s=document.getElementById('tokenStatus'); if(s){ s.textContent=text; s.classList.toggle('err',isErr); } }
 function openTokenGate(){
   if(EMBEDDED_API_TOKEN) return;
@@ -951,9 +952,14 @@ async function saveApiToken(){
   const previous=apiToken; apiToken=token;
   try{ await geokon('getLogger',{serialId:GATEWAY.loggerId}); }
   catch(e){
-    apiToken=previous;
-    setTokenStatus(/network/i.test(e.message)?'Could not reach Geokon. Check your connection and try again.':'Geokon did not accept this token ('+e.message+').',true);
-    return;
+    // Only a clear rejection blocks saving. If Geokon itself is down the token cannot be checked,
+    // so it is saved and the app keeps retrying; a later rejection reopens this dialog.
+    if(/network/i.test(e.message) || isTokenError(e.message)){
+      apiToken=previous; if(btn) btn.disabled=false;
+      setTokenStatus(/network/i.test(e.message)?'Could not reach Geokon. Check your connection and try again.':'Geokon did not accept this token ('+e.message+').',true);
+      return;
+    }
+    console.warn('Token could not be checked:', e.message);
   }finally{ if(btn) btn.disabled=false; }
   try{ localStorage.setItem(API_TOKEN_KEY, token); }catch(e){}
   if(input) input.value='';
@@ -1252,6 +1258,10 @@ async function loadAll(force=false){
     console.error(e); setLiveStatus('error','Load error');
   }
   loadingNow=false;
+  // A saved token that Geokon rejects: ask for a new one (an outage or network failure does not trigger this)
+  if(!EMBEDDED_API_TOKEN && ACTIVE_WELLS.every(w=>S[w.id].status==='error') && isTokenError(S[ACTIVE_WELLS[0].id].error)){
+    openTokenGate(); setTokenStatus('Geokon did not accept the saved token. Paste a current token to continue.',true);
+  }
   renderEverything(!force && !first);
   refreshTimer=setTimeout(()=>loadAll(), REFRESH_MS);
 }
@@ -1357,7 +1367,7 @@ function renderHomeHero(){
     const err=st.status==='error';
     chip=`<span class="chip ${err?'bad':'warn'}">${err?'Error':st.loaded?'No data':'Not connected'}</span>`;
     val='—';
-    line=err?`Could not load MW-8R: ${esc(st.error||'unknown error')}. Tap the status pill to retry.`
+    line=err?`Could not load MW-8R: ${esc(st.error||'unknown error')}. Tap the status pill to retry${EMBEDDED_API_TOKEN?'':', or <a href="#" onclick="event.stopPropagation();openTokenGate();return false">update your API token</a>'}.`
       :st.loaded?'No valid MW-8R readings are available.':'Enter your Geokon API token to load live water levels.';
   }else{
     const online=st.status==='online', margin=ALERT_ELEV-l.elev, tr7=trendFtPerDay(w,7);
