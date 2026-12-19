@@ -192,6 +192,8 @@ a:hover{text-decoration:underline}
 .thr-toggle.unit{border-color:var(--border2);background:rgba(255,255,255,.04);color:var(--text)}
 .thr-toggle.unit::before,.thr-toggle.plain::before{display:none}
 .thr-toggle.plain{border-color:rgba(79,163,224,.45);background:rgba(79,163,224,.14);color:#cfe6f8}
+.thr-toggle.rain-toggle.stale{border-color:rgba(240,178,87,.5);color:#f6cd8f}
+.thr-toggle.rain-toggle.stale:not(.off){background:rgba(240,178,87,.12)}
 .thr-toggle.plain.off{border-color:var(--border2);background:transparent;color:var(--muted)}
 .chart-body{padding:10px 8px 12px;position:relative}
 .chart-svg-wrap{width:100%;overflow:hidden;position:relative;touch-action:pan-y}   /* vertical swipes scroll the page; horizontal ones read the chart */
@@ -437,6 +439,7 @@ a:hover{text-decoration:underline}
     <button class="tab-btn" role="tab" onclick="switchTab('mw16ar')" id="tab-mw16ar"><span class="ts pending" id="ts-mw16ar"></span>MW-16AR</button>
     <span class="tab-sep" aria-hidden="true"></span>
     <button class="tab-btn" role="tab" onclick="switchTab('lora-gateway')" id="tab-lora-gateway"><span class="ts pending" id="ts-lora-gateway"></span>Gateway</button>
+    <button class="tab-btn" role="tab" onclick="switchTab('barometer')" id="tab-barometer"><span class="ts pending" id="ts-barometer"></span>Barometer</button>
     <button class="tab-btn" role="tab" onclick="switchTab('archived')" id="tab-archived">Archived</button>
     <button class="tab-btn" role="tab" onclick="switchTab('export')" id="tab-export">Export</button>
   </nav>
@@ -462,17 +465,19 @@ a:hover{text-decoration:underline}
           <div class="chart-hint" id="home-chart-hint"></div>
           <div class="chart-controls">
             <div class="seg fill" id="home-mode" role="group" aria-label="Chart value">
-              <button type="button" class="active" data-mode="elev" onclick="setHomeMode('elev')">Elevation</button>
+              <button type="button" data-mode="elev" onclick="setHomeMode('elev')">Elevation</button>
               <button type="button" data-mode="dtw" onclick="setHomeMode('dtw')">Depth</button>
-              <button type="button" data-mode="change" onclick="setHomeMode('change')">Change</button>
+              <button type="button" class="active" data-mode="change" onclick="setHomeMode('change')">Change</button>
             </div>
             <div class="seg grow range-btns" role="group" aria-label="Time range">
               <button type="button" class="rbtn"        id="home-rbtn-7d"  onclick="changeHomeRange('7d')">7D</button>
-              <button type="button" class="rbtn active" id="home-rbtn-30d" onclick="changeHomeRange('30d')">30D</button>
+              <button type="button" class="rbtn"        id="home-rbtn-30d" onclick="changeHomeRange('30d')">30D</button>
+              <button type="button" class="rbtn active" id="home-rbtn-90d" onclick="changeHomeRange('90d')">90D</button>
               <button type="button" class="rbtn"        id="home-rbtn-1y"  onclick="changeHomeRange('1y')">1Y</button>
               <button type="button" class="rbtn"        id="home-rbtn-all" onclick="changeHomeRange('all')">All</button>
             </div>
             <button type="button" class="thr-toggle off" id="home-thr-btn" onclick="toggleHomeThr()" aria-pressed="false">Alert line</button>
+            <span id="home-rain-slot"></span>
           </div>
         </div>
         <div class="chart-body">
@@ -497,7 +502,8 @@ a:hover{text-decoration:underline}
           <div class="chart-controls">
             <div class="seg grow range-btns" id="wx-period" role="group" aria-label="Time range">
               <button type="button" data-p="7" onclick="wxSetPeriod('7')">7D</button>
-              <button type="button" data-p="30" class="active" onclick="wxSetPeriod('30')">30D</button>
+              <button type="button" data-p="30" onclick="wxSetPeriod('30')">30D</button>
+              <button type="button" data-p="90" class="active" onclick="wxSetPeriod('90')">90D</button>
               <button type="button" data-p="365" onclick="wxSetPeriod('365')">1Y</button>
               <button type="button" data-p="all" onclick="wxSetPeriod('all')">All</button>
             </div>
@@ -539,12 +545,14 @@ a:hover{text-decoration:underline}
           <div class="chart-controls">
             <div class="seg grow range-btns" id="sg-period" role="group" aria-label="Time range">
               <button type="button" data-p="7D" onclick="sgSwitch('7D')">7D</button>
-              <button type="button" data-p="30D" class="active" onclick="sgSwitch('30D')">30D</button>
+              <button type="button" data-p="30D" onclick="sgSwitch('30D')">30D</button>
+              <button type="button" data-p="90D" class="active" onclick="sgSwitch('90D')">90D</button>
               <button type="button" data-p="1Y" onclick="sgSwitch('1Y')">1Y</button>
             </div>
           </div>
         </div>
         <div class="stat-row" id="sg-stats" style="padding:0 16px;margin-top:12px"></div>
+        <div class="chart-controls" style="padding:0 16px" id="sg-rain-slot"></div>
         <div class="chart-body">
           <button class="zoom-reset" id="zr-sg-chart" type="button">Reset zoom</button>
           <div class="chart-svg-wrap" id="sg-chart"></div>
@@ -571,6 +579,7 @@ a:hover{text-decoration:underline}
 <div class="page" id="page-mw16ar"></div>
 <div class="page" id="page-mw24"></div>
 <div class="page" id="page-lora-gateway"></div>
+<div class="page" id="page-barometer"></div>
 
 <!-- ══ ARCHIVED PAGE ══ -->
 <div class="page" id="page-archived">
@@ -710,12 +719,12 @@ a:hover{text-decoration:underline}
 <script>
 'use strict';
 // ══════════════════════════════════════════════════════════
-//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.4.0
+//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.5.0
 //  Phone-first build published on GitHub Pages (also works on tablets and desktops).
 //  The desktop build (with the 3D view) is a separate file; the water-level calculation
 //  and the WELLS / BARO configuration below must stay identical in both.
 // ══════════════════════════════════════════════════════════
-const APP_VERSION = '7.4.0';
+const APP_VERSION = '7.5.0';
 const APP_BUILD   = '2026-12-19';
 const EMBEDDED_API_TOKEN = ''; // must stay empty here — never commit a token to the public repo
 
@@ -739,15 +748,19 @@ const DAY_MS        = 86400e3;
 // Station pressure (kPa) = A·D² + B·D + K·T − siteThermal·(T − tRef) − offset
 // siteThermal and offsets were fitted against Roseburg (KRBG) ASOS station pressure;
 // residual after fitting ≈ 0.05 kPa (0.02 ft of water).
+// Barometer locations shown on the Barometer tab (a second barometer = a new entry + its BARO.sensors with that site id).
+const BARO_SITES = [
+  { id:'mw2', name:'MW-2 / MW-4R', where:'Channel 3 of the MW-2 / MW-4R cellular logger', lat:42.8553914, lng:-123.3835023 },
+];
 const BARO = {
   siteThermal: 0.024, tRef: 15,
   fallbackKPa: 90.37,          // long-term mean, used when no barometer reading is within maxGapMs
   maxGapMs: 3 * 3600e3,
   sensors: [
-    { serial:'2242390', loggerId:'2201325', ch:3, from:'2022-09-01T00:00:00Z', to:'2025-05-01T00:00:00Z',
+    { serial:'2242390', site:'mw2', loggerId:'2201325', ch:3, from:'2022-09-01T00:00:00Z', to:'2025-05-01T00:00:00Z',
       A:1.956372e-8, B:0.0066533, K:0.0047952, source:'Coefficients from Geokon cloud configuration',
       offsets:[{from:null,off:-55.22},{from:'2023-11-19T00:00:00Z',off:-54.57}] },
-    { serial:'2317984', loggerId:'2565304', ch:3, from:'2026-05-19T00:00:00Z', to:null,
+    { serial:'2317984', site:'mw2', loggerId:'2565304', ch:3, from:'2026-05-19T00:00:00Z', to:null,
       A:1.928e-8, B:0.006707, K:0.005374, source:'Geokon factory calibration report, 18 Oct 2023',
       offsets:[{from:null,off:-54.31}] },
   ],
@@ -1036,11 +1049,12 @@ const wellById = id => WELLS.find(w=>w.id===id);
 const S = {};
 WELLS.forEach(w=>{ S[w.id]={ status:'idle', obs:[], valid:[], volt:[], latest:null, lastComm:null, loaded:false, error:null }; });
 S[GATEWAY.id] = { status:'idle', volt:[], temp:[], info:null, lastComm:null, loaded:false };
+S.barometer = { status:'idle', loaded:false };
 let activeTab='home', reqId=1, homeMap=null, refreshTimer=null, apiToken='';
 let baroSeries=[];   // [{t, p}] station pressure, kPa
-const UI = { range:{}, tempUnit:{}, thr:{}, homeRange:'30d', homeMode:'elev', homeThr:false, homeHidden:new Set(), fold:{} };
-WELLS.forEach(w=>{ UI.range[w.id]='30d'; UI.tempUnit[w.id]='F'; UI.thr[w.id]=true; });
-UI.range[GATEWAY.id]='30d'; UI.tempUnit[GATEWAY.id]='F';
+const UI = { range:{}, tempUnit:{}, thr:{}, mode:{}, rain:false, homeRange:'90d', homeMode:'change', homeThr:false, homeHidden:new Set(), fold:{}, baroUnit:'kPa', baroSite:'mw2' };
+WELLS.forEach(w=>{ UI.range[w.id]=w.archived?'all':'90d'; UI.tempUnit[w.id]='F'; UI.thr[w.id]=true; UI.mode[w.id]='change'; });
+UI.range[GATEWAY.id]='90d'; UI.tempUnit[GATEWAY.id]='F'; UI.range.barometer='90d'; UI.tempUnit.barometer='F';
 
 // ══════════════════════════════════════════════════════════
 //  TOKEN
@@ -1209,11 +1223,13 @@ async function loadBarometer(){
       return rows.filter(r=>r.frequency>0 && r.temperature!=null).map(r=>{
         const D=r.frequency*r.frequency/1000;
         let off=b.offsets[0].off; for(const o of b.offsets) if(r.t>=o._from) off=o.off;
-        return {t:r.t, p:b.A*D*D + b.B*D + b.K*r.temperature - BARO.siteThermal*(r.temperature-BARO.tRef) - off};
+        return {t:r.t, T:r.temperature, p:b.A*D*D + b.B*D + b.K*r.temperature - BARO.siteThermal*(r.temperature-BARO.tRef) - off};
       });
     }catch(e){ console.warn('Barometer load failed', b.serial, e); return []; }
   }));
+  BARO.sensors.forEach((b,i)=>{ b._rows=parts[i]; });
   baroSeries=parts.flat().sort((a,b)=>a.t-b.t);
+  S.barometer.loaded=true; S.barometer.status=baroSeries.length?'online':'error';
 }
 // Station pressure at time t (kPa) and whether a barometer reading backed it.
 function baroAt(t){
@@ -1376,7 +1392,7 @@ async function loadAll(force=false){
   setLiveStatus('loading', firstLoadDone?'Updating…':'Loading…');
   const first=!firstLoadDone;
   try{
-    await loadBarometer();
+    await loadBarometer(); updateAllTabDots(); if(activeTab==='barometer') renderBaroPage();
     // each well appears as soon as it is ready
     await Promise.all(ACTIVE_WELLS.map(w=>loadWellData(w).then(()=>{ if(first){ renderHomeHero(); renderHomeCards(); updateAllTabDots(); updateAlertBanner(); if(activeTab===w.id) renderWellPage(w); } })));
     if(first) renderEverything();
@@ -1406,6 +1422,7 @@ function renderEverything(gentle=false){
   if(!busy){
     if(activeTab==='home') drawHomeElevChart();
     else if(activeTab===GATEWAY.id) renderGatewayPage();
+    else if(activeTab==='barometer') renderBaroPage();
     else if(activeTab==='archived') renderArchivedPage();
     else { const w=wellById(activeTab); if(w) renderWellPage(w); }
   }
@@ -1444,8 +1461,8 @@ function fmtAge(v){
 }
 function cToF(c){ return c*9/5+32; }
 function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-const RANGES={'7d':7,'30d':30,'1y':365,'all':null};
-const RANGE_LABEL={'7d':'7D','30d':'30D','1y':'1Y','all':'All'};
+const RANGES={'7d':7,'30d':30,'90d':90,'1y':365,'all':null};
+const RANGE_LABEL={'7d':'7D','30d':'30D','90d':'90D','1y':'1Y','all':'All'};
 function rangeStart(range){ const d=RANGES[range]; return d==null?-Infinity:Date.now()-d*DAY_MS; }
 function rangeButtons(onclick, current){
   const mk=typeof onclick==='function'?onclick:(r=>`${onclick}('${r}')`);
@@ -1480,6 +1497,7 @@ function updateAllTabDots(){
   [...ACTIVE_WELLS.map(w=>w.id), GATEWAY.id].forEach(id=>{
     const el=document.getElementById('ts-'+id); if(el) el.className='ts '+statusClass(id);
   });
+  const bd=document.getElementById('ts-barometer'); if(bd) bd.className='ts '+baroStatus(baroSite());
 }
 
 // ══════════════════════════════════════════════════════════
@@ -1690,7 +1708,7 @@ function chartPanel(id,title,hint,controls=''){
 }
 const backToArchived=well=>well.archived?`<button class="link-btn" type="button" onclick="switchTab('archived')" style="font-size:13px;text-decoration:none;margin-bottom:6px">‹ Archived</button>`:'';
 function unitSeg(id,cur){ return `<div class="seg" role="group" aria-label="Temperature unit">${['F','C'].map(u=>`<button type="button" class="${cur===u?'active':''}" onclick="setTempUnit('${id}','${u}')">°${u}</button>`).join('')}</div>`; }
-function setTempUnit(id,u){ if(UI.tempUnit[id]===u) return; UI.tempUnit[id]=u; if(id===GATEWAY.id) renderGatewayPage(); else renderWellPage(wellById(id)); }
+function setTempUnit(id,u){ if(UI.tempUnit[id]===u) return; UI.tempUnit[id]=u; if(id===GATEWAY.id) renderGatewayPage(); else if(id==='barometer') renderBaroPage(); else renderWellPage(wellById(id)); }
 function foldPanel(key,title,sub,body){
   return `<details class="fold" ${UI.fold[key]?'open':''} ontoggle="UI.fold['${key}']=this.open"><summary><div><div class="fold-title">${title}</div><div class="fold-sub">${sub}</div></div></summary>${body}</details>`;
 }
@@ -1704,6 +1722,7 @@ function pageLoadingHtml(name,color,st,back=''){
   return `<div class="container"><div class="well-header">${back}<h1 style="color:${color}">${name}</h1></div>${body}</div>`;
 }
 function setWellRange(id,range){ UI.range[id]=range; const w=wellById(id); if(w) renderWellPage(w); else if(id===GATEWAY.id) renderGatewayPage(); }
+function setWellMode(id,m){ UI.mode[id]=m; renderWellPage(wellById(id)); }
 
 function renderWellPage(well){
   const page=document.getElementById('page-'+well.id); if(!page) return;
@@ -1741,6 +1760,8 @@ function renderWellPage(well){
 
   const thrBtn = well.minePool ? `<button type="button" class="thr-toggle ${UI.thr[well.id]?'':'off'}" aria-pressed="${!!UI.thr[well.id]}" onclick="toggleThreshold('${well.id}')">Alert line</button>` : '';
   const tUnit=UI.tempUnit[well.id];
+  const mode=(UI.mode[well.id]==='dtw'&&well.toic==null)?'change':(WMODES[UI.mode[well.id]]?UI.mode[well.id]:'change');
+  const modeSeg=`<div class="seg fill" role="group" aria-label="Chart value">${Object.entries(WMODES).map(([k,m])=>`<button type="button" class="${mode===k?'active':''}" ${k==='dtw'&&well.toic==null?'disabled title="No top-of-casing elevation for this location"':''} onclick="setWellMode('${well.id}','${k}')">${m.label}</button>`).join('')}</div>`;
   const ids={elev:`ec-${well.id}`,delta:`dc-${well.id}`,temp:`tc-${well.id}`,volt:`vc-${well.id}`};
   const chip=well.archived?'<span class="chip">Archived</span>'
     :alert?'<span class="chip bad"><span class="ts alerting"></span>Alert</span>'
@@ -1762,7 +1783,7 @@ function renderWellPage(well){
     ${notices}
     ${metrics}
     <div class="chart-controls" style="margin:0 0 12px">${rangeButtons(r=>`setWellRange('${well.id}','${r}')`,range).replace('seg grow','seg fill')}</div>
-    ${chartPanel(ids.elev,'Water surface elevation',chartHint()+(well.toic!=null&&well.manual.length?' · ◆ manual reading':''),thrBtn)}
+    ${chartPanel(ids.elev,WMODES[mode].title,WMODES[mode].hint+' · '+chartHint()+(well.toic!=null&&well.manual.length?' · ◆ manual reading':''),modeSeg+(mode==='elev'?thrBtn:'')+rainButton())}
     ${chartPanel(ids.delta,'Daily change','Net change from one day’s last reading to the next (Pacific time)')}
     ${chartPanel(ids.temp,'Sensor temperature','Piezometer thermistor · cellular loggers report in coarse steps',unitSeg(well.id,tUnit))}
     ${chartPanel(ids.volt,'Logger battery','Voltage, by logger')}
@@ -1773,10 +1794,12 @@ function renderWellPage(well){
 
   const t0=rangeStart(range), now=well.archived?null:Date.now();
   const vis=st.valid.slice(isFinite(t0)?bisT.left(st.valid,t0):0);
-  const elevSeries=[{id:well.id,label:well.name,color:well.color,data:vis.map(o=>({t:o.t,v:o.elev,o}))}];
-  const markers=well.toic==null?[]:well.manual.map(m=>({t:m._t,v:well.toic-m.dtw,label:`Manual reading: ${fmtNum(m.dtw,2)} ft depth to water = ${fmtNum(well.toic-m.dtw,2)} ft${m._win?' (time not recorded)':''}`,color:'#ffffff'})).filter(m=>m.t>=t0);
-  drawTimeChart(ids.elev,{series:elevSeries,unit:'ft',dec:2,yLabel:'ft NAVD88',domainEnd:now,ariaLabel:well.name+' water surface elevation',
-    threshold:(well.minePool&&UI.thr[well.id])?{v:ALERT_ELEV,label:'3,370 ft alert level'}:null,
+  const base=vis[0]?.elev, val=o=>mode==='dtw'?o.dtw:mode==='change'?o.elev-base:o.elev, mval=m=>mode==='dtw'?m.dtw:mode==='change'?well.toic-m.dtw-base:well.toic-m.dtw;
+  const elevSeries=[{id:well.id,label:well.name,color:well.color,data:vis.map(o=>({t:o.t,v:val(o),o}))}];
+  const markers=well.toic==null||base==null?[]:well.manual.map(m=>({t:m._t,v:mval(m),label:`Manual reading: ${fmtNum(m.dtw,2)} ft depth to water = ${fmtNum(well.toic-m.dtw,2)} ft${m._win?' (time not recorded)':''}`,color:'#ffffff'})).filter(m=>m.t>=t0);
+  drawTimeChart(ids.elev,{series:elevSeries,unit:'ft',dec:2,yLabel:WMODES[mode].yLabel,domainStart:t0,domainEnd:now,ariaLabel:well.name+' '+WMODES[mode].title.toLowerCase(),
+    signed:mode==='change', invertY:mode==='dtw', ...rainOpts(),
+    threshold:(mode==='elev'&&well.minePool&&UI.thr[well.id])?{v:ALERT_ELEV,label:'3,370 ft alert level'}:null,
     markers, events:wellEvents(well).filter(e=>e.t>=t0), tipExtra:o=>tipExtraForObs(well,o)});
   drawDailyBars(ids.delta, dailyChange(vis), well.color);
   const isF=tUnit==='F';
@@ -1785,6 +1808,11 @@ function renderWellPage(well){
   const pal=['#8598ad','#3b9edd','#4fc3a8','#a78bfa'];
   drawTimeChart(ids.volt,{series:deps.map((d,i)=>({id:'v'+i,label:d.label,color:pal[i%pal.length],data:st.volt.filter(v=>v.dep===d&&v.t>=t0).map(v=>({t:v.t,v:v.v}))})).filter(s=>s.data.length),unit:'V',dec:2,yLabel:'Volts',height:200,domainEnd:now,legend:deps.length>1,ariaLabel:well.name+' logger battery voltage'});
 }
+const WMODES={
+  elev:{label:'Elevation',title:'Water surface elevation',yLabel:'ft NAVD88',hint:'Feet NAVD88'},
+  dtw:{label:'Depth',title:'Depth to water',yLabel:'ft below top of casing',hint:'Below the top of casing; shallower is higher'},
+  change:{label:'Change',title:'Change in water level',yLabel:'ft, since start of range',hint:'Since the start of the selected range'},
+};
 function tipExtraForObs(well,o){
   if(!o) return '';
   let s=`<div class="tip-row"><span>Depth to water</span><span>${o.dtw!=null?fmtNum(o.dtw,2)+' ft':'—'}</span></div>
@@ -1875,6 +1903,61 @@ function renderGatewayPage(){
 function setGatewayRange(r){ UI.range[GATEWAY.id]=r; renderGatewayPage(); }
 
 // ══════════════════════════════════════════════════════════
+//  BAROMETER PAGE
+//  One section per barometer location (BARO_SITES). A second site barometer only needs a new BARO_SITES
+//  entry and its BARO.sensors entries with that `site`; the page then shows a location switch.
+// ══════════════════════════════════════════════════════════
+const BARO_UNITS={ kPa:{f:1,dec:2}, mbar:{f:10,dec:1}, inHg:{f:0.2952998,dec:3} };
+function baroSite(){ return BARO_SITES.find(s=>s.id===UI.baroSite)||BARO_SITES[0]; }
+function baroRows(site){ return BARO.sensors.filter(b=>b.site===site.id).flatMap(b=>b._rows||[]).sort((a,b)=>a.t-b.t); }
+function baroStatus(site){
+  if(!S.barometer.loaded) return S.barometer.status==='error'?'offline':hasToken()?'pending':'archived';
+  const last=baroRows(site).at(-1);
+  return last && Date.now()-last.t<=OFFLINE_MS ? 'online' : 'offline';
+}
+function setBaroRange(r){ UI.range.barometer=r; renderBaroPage(); }
+function setBaroUnit(u){ UI.baroUnit=u; renderBaroPage(); }
+function setBaroSite(id){ UI.baroSite=id; renderBaroPage(); }
+function renderBaroPage(){
+  const page=document.getElementById('page-barometer'); if(!page) return;
+  const site=baroSite(), color='#c8a2ff', st=baroStatus(site);
+  const chip=st==='online'?'<span class="chip ok"><span class="ts online"></span>Reporting</span>':st==='offline'?'<span class="chip warn"><span class="ts offline"></span>Not reporting</span>':'';
+  const head=`<div class="well-header"><h1 style="color:${color}">Barometer</h1>
+    <div class="well-header-sub">${chip}<span>${esc(site.name)} location</span></div>
+    ${BARO_SITES.length>1?`<div class="chart-controls" style="margin-top:12px"><div class="seg fill" role="group" aria-label="Barometer location">${BARO_SITES.map(s=>`<button type="button" class="${s.id===site.id?'active':''}" onclick="setBaroSite('${s.id}')">${esc(s.name)}</button>`).join('')}</div></div>`:''}</div>`;
+  if(!S.barometer.loaded){ page.innerHTML=pageLoadingHtml('Barometer',color,S.barometer); return; }
+  const sensors=BARO.sensors.filter(b=>b.site===site.id), cur=sensors.find(b=>b._to==null)||sensors.at(-1);
+  const rows=baroRows(site), last=rows.at(-1), unit=BARO_UNITS[UI.baroUnit]?UI.baroUnit:'kPa', U=BARO_UNITS[unit], cv=p=>p*U.f;
+  const online=last && Date.now()-last.t<=OFFLINE_MS;
+  const near=t=>{ let best=null; for(let i=rows.length-1;i>=0;i--){ const r=rows[i]; if(r.t<t-3*3600e3) break; if(!best||Math.abs(r.t-t)<Math.abs(best.t-t)) best=r; } return best; };
+  const d24=last?near(last.t-DAY_MS):null, ch24=last&&d24?last.p-d24.p:null;
+  const wk=last?rows.filter(r=>r.t>=last.t-7*DAY_MS):[], wkMin=wk.length?Math.min(...wk.map(r=>r.p)):null, wkMax=wk.length?Math.max(...wk.map(r=>r.p)):null;
+  const range=RANGES[UI.range.barometer]!==undefined?UI.range.barometer:'90d', isF=UI.tempUnit.barometer==='F';
+  const unitButtons=`<div class="seg" role="group" aria-label="Pressure unit">${Object.keys(BARO_UNITS).map(k=>`<button type="button" class="${unit===k?'active':''}" onclick="setBaroUnit('${k}')">${k}</button>`).join('')}</div>`;
+  const hist=sensors.map(b=>`<tr><td>${b.serial}</td><td>Logger ${b.loggerId} · ch ${b.ch}</td><td>${fmtDate(b._from)} → ${b._to?fmtDate(b._to):'present'}</td><td class="num">${(b._rows||[]).length.toLocaleString()}</td><td class="note">${esc(b.source)}</td></tr>`).join('');
+  page.innerHTML=`<div class="container">${head}
+    ${online?'':`<div class="notice warn"><strong>Barometer not reporting.</strong> Last reading ${last?fmtFull(last.t)+' ('+fmtAge(last.t)+')':'—'}. Until it reports again, water levels use the long-term mean pressure and are flagged “no barometer”.</div>`}
+    <div class="notice">The groundwater sensors are unvented, so they feel air pressure as well as water. Every well is corrected with this barometer: 1 kPa of air pressure equals about 0.33 ft of water.</div>
+    <div class="key-metrics">
+      <div class="metric-item"><div class="metric-label">Station pressure</div><div class="metric-val">${last?fmtNum(cv(last.p),U.dec):'—'}<span class="metric-unit">${unit}</span></div><div class="metric-sub">${last?fmtFull(last.t):'No data'}</div></div>
+      <div class="metric-item"><div class="metric-label">24-hour change</div><div class="metric-val">${ch24!=null?fmtSigned(cv(ch24),U.dec):'—'}<span class="metric-unit">${unit}</span></div><div class="metric-sub">${ch24!=null?'≈ '+fmtSigned(ch24*MULT,2)+' ft of water':'Not enough recent data'}</div></div>
+      <div class="metric-item"><div class="metric-label">7-day range</div><div class="metric-val small">${wkMin!=null?fmtNum(cv(wkMin),U.dec)+'–'+fmtNum(cv(wkMax),U.dec):'—'}<span class="metric-unit">${unit}</span></div><div class="metric-sub">${wkMin!=null?'≈ '+fmtNum((wkMax-wkMin)*MULT,2)+' ft of water':''}</div></div>
+      <div class="metric-item"><div class="metric-label">Sensor</div><div class="metric-val small">${cur?cur.serial:'—'}</div><div class="metric-sub">${cur?`Logger ${cur.loggerId} · ch ${cur.ch}`:''}${last?' · updated '+fmtAge(last.t):''}</div></div>
+    </div>
+    <div class="chart-controls" style="margin:0 0 12px">${rangeButtons('setBaroRange',range).replace('seg grow','seg fill')}</div>
+    ${chartPanel('bpc','Station pressure','Absolute pressure at the barometer, not adjusted to sea level · '+chartHint(),unitButtons)}
+    ${chartPanel('btc','Barometer temperature','Sensor thermistor, used in the barometer’s temperature correction',unitSeg('barometer',UI.tempUnit.barometer))}
+    ${foldPanel('baro-hist','Barometer history',`${sensors.length} sensor${sensors.length===1?'':'s'} at the ${esc(site.name)} location`,`<div class="table-wrap"><table class="data-table"><thead><tr><th>Sensor</th><th>Logger</th><th>Period</th><th class="num">Readings</th><th>Calibration</th></tr></thead><tbody>${hist}</tbody></table></div>`)}
+  </div>`;
+  const t0=rangeStart(range), pal=['#c8a2ff','#8598ad','#4fc3a8'];
+  const ser=fn=>sensors.map((b,i)=>({id:'b'+b.serial,label:'Barometer '+b.serial,color:b===cur?pal[0]:pal[1+(i%2)],
+    data:(b._rows||[]).slice(isFinite(t0)?bisT.left(b._rows||[],t0):0).map(r=>({t:r.t,v:fn(r)}))})).filter(s=>s.data.length);
+  drawTimeChart('bpc',{series:ser(r=>cv(r.p)),unit,dec:U.dec,yLabel:unit,height:240,domainStart:t0,domainEnd:Date.now(),gapMs:8*3600e3,ariaLabel:'Barometer station pressure'});
+  drawTimeChart('btc',{series:ser(r=>isF?cToF(r.T):r.T),unit:isF?'°F':'°C',dec:1,yLabel:isF?'°F':'°C',height:200,domainStart:t0,domainEnd:Date.now(),gapMs:8*3600e3,ariaLabel:'Barometer temperature'});
+}
+
+
+// ══════════════════════════════════════════════════════════
 //  ARCHIVED PAGE
 // ══════════════════════════════════════════════════════════
 function renderArchivedPage(){
@@ -1957,6 +2040,7 @@ function switchTab(id){
   window.scrollTo({top:0});
   if(w) renderWellPage(w);
   else if(id===GATEWAY.id) renderGatewayPage();
+  else if(id==='barometer') renderBaroPage();
   else if(id==='archived') renderArchivedPage();
   else if(id==='home'){ drawHomeElevChart(); ensureMap(); if(homeMap) setTimeout(()=>{ homeMap.invalidateSize(); scheduleMapLabelLayout(); },60); }
 }
@@ -2169,6 +2253,8 @@ function drawTimeChart(containerId, o){
   const probe=d3.scaleLinear().domain(yDomain(tMin,tMax)).nice(), pf=yFormat(probe);
   const maxLen=d3.max(probe.ticks(yTicks),t=>pf(t).length)||4;
   const margin={top:24,right:narrow?12:18,bottom:26,left:Math.max(34,Math.min(78,Math.round((maxLen+1)*6)+10))};
+  const P=o.precip&&o.precip.length?o.precip:null;   // daily rain [{t (noon), v in | null}]
+  if(P) margin.right=narrow?30:36;
   const width=Math.max(120,W-margin.left-margin.right), H=totalH-margin.top-margin.bottom;
   const xFull=d3.scaleTime().domain([new Date(tMin),new Date(tMax)]).range([0,width]);
   let xCur=xFull.copy(), zoomed=false;
@@ -2181,6 +2267,10 @@ function drawTimeChart(containerId, o){
   const g=svg.append('g').attr('transform',`translate(${margin.left},${margin.top})`);
   const yGrid=g.append('g'), xAxis=g.append('g').attr('transform',`translate(0,${H})`), yAxis=g.append('g');
   const clipG=g.append('g').attr('clip-path',`url(#${clipId})`);
+  const rainG=P?clipG.append('g'):null, rAxis=P?g.append('g').attr('transform',`translate(${width},0)`):null, hatchId='rh-'+containerId;
+  if(P){ const pat=defs.append('pattern').attr('id',hatchId).attr('patternUnits','userSpaceOnUse').attr('width',7).attr('height',7).attr('patternTransform','rotate(45)');
+    pat.append('rect').attr('width',7).attr('height',7).attr('fill','rgba(240,178,87,0.06)'); pat.append('line').attr('x1',0).attr('y1',0).attr('x2',0).attr('y2',7).attr('stroke','rgba(240,178,87,0.42)').attr('stroke-width',2.2);
+    svg.append('text').attr('x',W-4).attr('y',12).attr('text-anchor','end').attr('fill','#7cc4f4').attr('font-size',10.5).style('font-family','var(--font)').text('Rain, in'); }
   const evG=clipG.append('g'), areaG=clipG.append('g'), lineG=clipG.append('g'), thrG=clipG.append('g'), mkG=clipG.append('g');
   const xhair=clipG.append('line').attr('class','crosshair').attr('y1',0).attr('y2',H).style('opacity',0);
   const dotG=clipG.append('g').style('pointer-events','none');
@@ -2195,6 +2285,31 @@ function drawTimeChart(containerId, o){
     s._path=lineG.append('path').attr('fill','none').attr('stroke',s.color).attr('stroke-width',1.8).attr('stroke-linejoin','round').attr('stroke-linecap','round');
   });
 
+  // Daily rain as bars in the bottom third of the plot; days the station did not report are hatched.
+  function drawRain(a,b){
+    rainG.selectAll('*').remove();
+    const HALF=DAY_MS/2, band=H*0.34, i0=Math.max(0,bisT.left(P,a-HALF)), i1=Math.min(P.length,bisT.right(P,b+HALF)), vis=P.slice(i0,i1);
+    const ry=d3.scaleLinear().domain([0,Math.max(0.5,d3.max(vis,d=>d.v)||0)]).range([H,H-band]).nice();
+    const runs=[]; let run=null;
+    vis.forEach(d=>{ if(d.v==null){ if(run) run.t1=d.t+HALF; else runs.push(run={t0:d.t-HALF,t1:d.t+HALF}); } else run=null; });
+    const lastT=P[P.length-1].t;
+    if(o.precipStale && b>lastT+HALF){ if(run&&run.t1>=lastT+HALF-1) run.t1=b; else runs.push({t0:lastT+HALF,t1:b}); }
+    runs.forEach(r=>{ const x0=Math.max(0,xCur(r.t0)), x1=Math.min(width,xCur(r.t1)); if(x1-x0<1) return;
+      rainG.append('rect').attr('x',x0).attr('width',x1-x0).attr('y',H-band).attr('height',band).attr('fill',`url(#${hatchId})`);
+      if(x1-x0>96) rainG.append('text').attr('x',(x0+x1)/2).attr('y',H-band/2+4).attr('text-anchor','middle').attr('fill','#f6cd8f').attr('font-size',10.5).style('font-family','var(--font)').text('No rain data'); });
+    const bw=Math.max(1.2,Math.min(14,(xCur(DAY_MS)-xCur(0))*0.7));
+    rainG.selectAll('rect.rb').data(vis.filter(d=>d.v>0),d=>d.t).join('rect').attr('class','rb')
+      .attr('x',d=>xCur(d.t)-bw/2).attr('width',bw).attr('y',d=>ry(d.v)).attr('height',d=>Math.max(1,H-ry(d.v))).attr('rx',bw>5?2:0).attr('fill','rgba(79,163,224,0.42)');
+    rAxis.call(d3.axisRight(ry).ticks(2).tickSizeOuter(0).tickFormat(d3.format('.1f'))); styleAxis(rAxis); rAxis.selectAll('text').attr('fill','#7cc4f4'); rAxis.select('.domain').remove();
+  }
+  function rainTip(ht){
+    if(!P) return '';
+    const HALF=DAY_MS/2, d=P[bisT.center(P,ht)];
+    let txt=null;
+    if(d && Math.abs(d.t-ht)<=HALF) txt=d.v!=null?d.v.toFixed(2)+' in':'No data';
+    else if(o.precipStale && ht>P[P.length-1].t) txt='No data';
+    return txt?`<div class="tip-row sub"><span style="color:#7cc4f4">Rain that day</span><span>${txt}</span></div>`:'';
+  }
   function redraw(){
     const [a,b]=xCur.domain().map(Number);
     y.domain(yDomain(a,b)).nice();
@@ -2219,6 +2334,7 @@ function drawTimeChart(containerId, o){
       evG.append('line').attr('x1',ex).attr('x2',ex).attr('y1',0).attr('y2',H).attr('stroke','rgba(255,255,255,0.25)').attr('stroke-dasharray','2,4');
       evG.append('text').attr('x',ex+3).attr('y',10).attr('fill','#8598ad').attr('font-size',9.5).style('font-family','var(--font)').text(e.label);
     });
+    if(P) drawRain(a,b);
     mkG.selectAll('path').data(markers).join('path')
       .attr('d',d3.symbol(d3.symbolDiamond,70)).attr('transform',d=>`translate(${xCur(d.t)},${y(d.v)})`)
       .attr('fill',d=>d.color||'#fff').attr('stroke','#0a0e13').attr('stroke-width',1.2)
@@ -2239,6 +2355,7 @@ function drawTimeChart(containerId, o){
       if(!far && o.tipExtra && single) extra=o.tipExtra(d.o,d);
     });
     if(nearestT==null) extra+='<div class="tip-flags">No readings at this time</div>';
+    extra+=rainTip(nearestT??ht);
     const mk=markers.find(m=>Math.abs(xCur(m.t)-mx)<12); if(mk) extra+=`<div class="tip-note">◆ ${esc(mk.label)}</div>`;
     const evn=events.find(e=>Math.abs(xCur(e.t)-mx)<9); if(evn) extra+=`<div class="tip-note">┆ ${esc(evn.label)} · ${fmtShort(evn.t)}</div>`;
     const cx=nearestT!=null?xCur(nearestT):mx;
@@ -2416,6 +2533,21 @@ function drawPrecipChart(containerId, m){
   return {hasGaps:gaps.length>0};
 }
 
+// ── Rain overlay toggle, shared by every water-level and streamflow chart ──
+function rainDays(){ return UI.rain && WX.state==='ready' && WX.days.length ? WX.days : null; }
+function rainOpts(){ const d=rainDays(); return d?{precip:d,precipStale:!!WX.meta?.stale}:{}; }
+function rainButton(){
+  const m=WX.meta, stale=WX.state==='ready'&&m&&m.stale, err=WX.state==='error';
+  const label=err?'Rain · unavailable':stale?'Rain · no data since '+mdFmt.format(m.lastDayT):'Rain';
+  const title=err?'Precipitation data could not be loaded':stale?'The weather station has not reported since '+mdFmt.format(m.lastDayT):'Show daily precipitation on the chart';
+  return `<button type="button" class="thr-toggle plain rain-toggle ${UI.rain?'':'off'} ${stale||err?'stale':''}" aria-pressed="${UI.rain}" onclick="toggleRain()" title="${title}">${label}</button>`;
+}
+function toggleRain(){ UI.rain=!UI.rain; rerenderActive(); }
+function rerenderActive(){
+  if(activeTab==='home'){ drawHomeElevChart(); sgRender(); }
+  else { const w=wellById(activeTab); if(w) renderWellPage(w); }
+}
+
 // ── Home: all active wells ──
 const HOME_MODES={
   elev:{title:'Water surface elevation', yLabel:'ft NAVD88', unit:'ft'},
@@ -2434,6 +2566,7 @@ function drawHomeElevChart(){
   const mode=HOME_MODES[UI.homeMode]?UI.homeMode:'elev', M=HOME_MODES[mode];
   document.getElementById('home-chart-title').textContent=M.title;
   document.getElementById('home-chart-hint').textContent=chartHint()+' · tap a well below to hide it';
+  const rs=document.getElementById('home-rain-slot'); if(rs) rs.innerHTML=rainButton();
   const thr=document.getElementById('home-thr-btn');
   if(thr){ thr.style.display=mode==='elev'?'':'none'; thr.classList.toggle('off',!UI.homeThr); thr.setAttribute('aria-pressed',String(UI.homeThr)); }
   const t0=rangeStart(UI.homeRange);
@@ -2446,7 +2579,7 @@ function drawHomeElevChart(){
     if(!hasToken()){ emptyChart('home-elev-chart',wrap,'<div class="offline-chart">Enter your Geokon API token to load water levels.<button class="btn primary" type="button" onclick="openTokenGate()">Enter token</button></div>'); return; }
   }
   drawTimeChart('home-elev-chart',{series,unit:M.unit,dec:2,yLabel:M.yLabel,legend:true,hiddenSet:UI.homeHidden,height:wrap.clientWidth<560?270:300,
-    signed:mode==='change', invertY:mode==='dtw', domainStart:t0, domainEnd:Date.now(), ariaLabel:M.title+', all wells',
+    signed:mode==='change', invertY:mode==='dtw', domainStart:t0, domainEnd:Date.now(), ariaLabel:M.title+', all wells', ...rainOpts(),
     threshold:(mode==='elev'&&UI.homeThr)?{v:ALERT_ELEV,label:'3,370 ft alert level'}:null});
 }
 
@@ -2557,7 +2690,7 @@ async function exportManual(){
 //  A blank daily total means the station did not report: it is shown as "no data", never as 0.
 // ══════════════════════════════════════════════════════════
 const WX={ url:'https://raw.githubusercontent.com/silverbutte/weather-data/refs/heads/main/daily_export.csv',
-  days:[], meta:null, period:'30', view:'bar', showStats:false, state:'loading', error:'' };
+  days:[], meta:null, period:'90', view:'bar', showStats:false, state:'loading', error:'' };
 const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const mdFmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'});
 const wdFmt=new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric'});
@@ -2671,14 +2804,15 @@ async function wxLoad(){
     WX.state='ready'; WX.error='';
   }catch(e){ if(WX.state!=='ready'){ WX.state='error'; WX.error=e.message||'network error'; } }
   wxRender();
+  if(typeof rerenderActive==='function' && (activeTab==='home'||wellById(activeTab))) rerenderActive();
 }
 
 // ══════════════════════════════════════════════════════════
 //  STREAMFLOW — Cow Creek near Riddle (USGS 14310000)
 // ══════════════════════════════════════════════════════════
 const SG={ site:'USGS-14310000', base:'https://api.waterdata.usgs.gov/ogcapi/v0/collections/continuous/items',
-  periods:{'7D':{days:7,label:'7-day'},'30D':{days:30,label:'30-day'},'1Y':{days:365,label:'1-year'}},
-  period:'30D', data:{}, state:'loading', error:'', seq:0 };
+  periods:{'7D':{days:7,label:'7-day'},'30D':{days:30,label:'30-day'},'90D':{days:90,label:'90-day'},'1Y':{days:365,label:'1-year'}},
+  period:'90D', data:{}, state:'loading', error:'', seq:0 };
 const sgCfs=(v,d=0)=>Number(v).toLocaleString('en-US',{maximumFractionDigits:d});
 async function sgFetchPeriod(pk){
   const days=SG.periods[pk].days, chunkDays=89, now=Date.now(), iso=t=>new Date(t).toISOString().slice(0,19)+'Z';
@@ -2716,7 +2850,8 @@ function sgRender(){
   reading.innerHTML=`<span class="sg-reading-value">${sgCfs(latest.v,latest.v<100?1:0)}</span><span class="sg-reading-unit">cfs ${dir} · ${fmtAge(latest.t)}</span>`;
   const mx=data.reduce((b,d)=>d.v>b.v?d:b), mn=data.reduce((b,d)=>d.v<b.v?d:b), avg=data.reduce((s,d)=>s+d.v,0)/data.length;
   stats.innerHTML=stat(`${lab} high`,sgCfs(mx.v)+' cfs',mdFmt.format(mx.t))+stat(`${lab} low`,sgCfs(mn.v)+' cfs',mdFmt.format(mn.t))+stat(`${lab} average`,sgCfs(avg)+' cfs');
-  drawTimeChart('sg-chart',{series:[{id:'q',label:'Discharge',color:'#3b9edd',data}],unit:'cfs',dec:latest.v<100?1:0,yLabel:'Discharge, cfs',height:chart.clientWidth<560?210:240,
+  const rsl=document.getElementById('sg-rain-slot'); if(rsl) rsl.innerHTML=rainButton();
+  drawTimeChart('sg-chart',{...rainOpts(),series:[{id:'q',label:'Discharge',color:'#3b9edd',data}],unit:'cfs',dec:latest.v<100?1:0,yLabel:'Discharge, cfs',height:chart.clientWidth<560?210:240,
     domainEnd:Date.now(),ariaLabel:'Cow Creek discharge',gapMs:6*3600e3});
 }
 async function sgSwitch(pk){ SG.period=pk; await sgLoad(); }

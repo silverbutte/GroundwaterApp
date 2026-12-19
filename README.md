@@ -2,12 +2,14 @@
 
 Single-file web viewer for a groundwater and mine-pool monitoring network. It reads Geokon vibrating-wire piezometer data from the Geokon cloud API (`data.geokon.com`). You enter your API token once; it is stored only in your browser.
 
-**Version 7.4.0 (2026-12-19)** — designed for phones; on larger screens a site map is added.
+**Version 7.5.0 (2026-12-19)** — designed for phones; on larger screens a site map is added.
 
 ## Using the charts
 - **Phone:** touch a chart and slide sideways to read values; swipe up or down to scroll the page as usual. Pinch to zoom in time, and double-tap or press **Reset zoom** to go back.
 - **Mouse:** hover for values, drag to zoom, double-click to reset.
 - Charts run to the present, so a gap at the right edge means the logger has not reported.
+- Water-level charts switch between **Elevation**, **Depth** (below the top of casing) and **Change** (since the start of the range; the default). All charts default to the last 90 days.
+- **Rain** adds daily precipitation to the water-level and streamflow charts; days the weather station did not report are hatched.
 - The status pill at the top shows the last update time; tap it to refresh. Data also refresh every 10 minutes.
 
 ## What it shows
@@ -15,6 +17,7 @@ Single-file web viewer for a groundwater and mine-pool monitoring network. It re
 - **Wells:** the full record for each monitoring well, across every logger it has used.
 - **Archived:** decommissioned monitoring locations and their historical records.
 - **LoRa cellular gateway:** status, battery, temperature, and the wells it relays.
+- **Barometer:** station pressure (kPa, mbar or inHg), 24-hour change and temperature from the on-site barometer used to correct every well.
 - **Weather station:** daily precipitation and the year-to-date total, as bars or a calendar. Days the station did not report are hatched as "No data" (never shown as zero), and the panel is marked when the last daily total is more than 24 hours old.
 - **Stream gauge:** discharge from a nearby USGS gauge.
 - **CSV export:** UTC and Pacific timestamps, with QA flags. There is also a separate export of manual readings and their residuals.
