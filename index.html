@@ -431,6 +431,10 @@ a:hover{text-decoration:underline}
     <button class="tab-btn" role="tab" onclick="switchTab('mw5')" id="tab-mw5"><span class="ts pending" id="ts-mw5"></span>MW-5</button>
     <button class="tab-btn" role="tab" onclick="switchTab('mw2')" id="tab-mw2"><span class="ts pending" id="ts-mw2"></span>MW-2</button>
     <button class="tab-btn" role="tab" onclick="switchTab('mw4r')" id="tab-mw4r"><span class="ts pending" id="ts-mw4r"></span>MW-4R</button>
+    <button class="tab-btn" role="tab" onclick="switchTab('mw10a')" id="tab-mw10a"><span class="ts pending" id="ts-mw10a"></span>MW-10A</button>
+    <button class="tab-btn" role="tab" onclick="switchTab('mw10b')" id="tab-mw10b"><span class="ts pending" id="ts-mw10b"></span>MW-10B</button>
+    <button class="tab-btn" role="tab" onclick="switchTab('mw13b')" id="tab-mw13b"><span class="ts pending" id="ts-mw13b"></span>MW-13B</button>
+    <button class="tab-btn" role="tab" onclick="switchTab('mw16ar')" id="tab-mw16ar"><span class="ts pending" id="ts-mw16ar"></span>MW-16AR</button>
     <span class="tab-sep" aria-hidden="true"></span>
     <button class="tab-btn" role="tab" onclick="switchTab('lora-gateway')" id="tab-lora-gateway"><span class="ts pending" id="ts-lora-gateway"></span>Gateway</button>
     <button class="tab-btn" role="tab" onclick="switchTab('archived')" id="tab-archived">Archived</button>
@@ -561,6 +565,10 @@ a:hover{text-decoration:underline}
 <div class="page" id="page-mw5"></div>
 <div class="page" id="page-mw2"></div>
 <div class="page" id="page-mw4r"></div>
+<div class="page" id="page-mw10a"></div>
+<div class="page" id="page-mw10b"></div>
+<div class="page" id="page-mw13b"></div>
+<div class="page" id="page-mw16ar"></div>
 <div class="page" id="page-mw24"></div>
 <div class="page" id="page-lora-gateway"></div>
 
@@ -702,13 +710,13 @@ a:hover{text-decoration:underline}
 <script>
 'use strict';
 // ══════════════════════════════════════════════════════════
-//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.3.0
+//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.4.0
 //  Phone-first build published on GitHub Pages (also works on tablets and desktops).
 //  The desktop build (with the 3D view) is a separate file; the water-level calculation
 //  and the WELLS / BARO configuration below must stay identical in both.
 // ══════════════════════════════════════════════════════════
-const APP_VERSION = '7.3.0';
-const APP_BUILD   = '2026-11-14';
+const APP_VERSION = '7.4.0';
+const APP_BUILD   = '2026-12-19';
 const EMBEDDED_API_TOKEN = ''; // must stay empty here — never commit a token to the public repo
 
 const API_URL       = 'https://data.geokon.com/';
@@ -750,7 +758,7 @@ const BARO = {
 // calibrations: zero reading epochs; each applies from its `from` time until the next.
 // manual: hand measurements (depth to water from top of inner casing).
 // qa: time windows excluded from charts/current values (sensor out of water, etc.).
-const WELLS = [
+const WELLS_ALL = [
   { id:'mw8r', name:'MW-8R', shortName:'MW-8R', color:'#4fada3', minePool:true,
     sensorId:'2239175', sensorModel:'4500S-350 kPa', ratedKPa:350, A:-1.889e-7, B:-0.10779, K:0.080287,
     toic:3653.84, wellDepth:383.15, cableFt:385, tempFallback:9.4,
@@ -764,7 +772,7 @@ const WELLS = [
       { from:null, R0:9338.6, T0:5.1, P0:91.262, sensorElev:3271.57, zeroDate:'2023-11-20', zeroBy:'Bluestone',
         basis:'Anchored to manual readings of Sep 2024 and 16 Sep 2026 (before re-zero); the two agree within 0.1 ft' },
       { from:'2026-09-16T17:55:00Z', R0:9340.7, T0:17.2, P0:90.242, sensorElev:3272.21, zeroDate:'2026-09-16 10:55 PDT', zeroBy:'EPA field team',
-        basis:'Anchored to manual reading 16 Sep 2026 11:52 PDT (318.64 ft)' },
+        basis:'Anchored to manual reading 16 Sep 2026 11:52 PDT (318.64 ft). P0 is the site barometer 2317984 at the zero time. TOIC confirmed by the Survey Systems survey (Nov 2026).' },
     ],
     manual:[
       { t:'2024-09-18T07:00:00Z', window:['2024-09-17T07:00:00Z','2024-09-19T07:00:00Z'], dtw:330.31, note:'17–18 Sep 2024, time not recorded' },
@@ -779,29 +787,29 @@ const WELLS = [
   },
   { id:'mw5', name:'MW-5', shortName:'MW-5', color:'#a78bfa', minePool:false,
     sensorId:'2239178', sensorModel:'4500S-350 kPa', ratedKPa:350, A:-3.712e-7, B:-0.10492, K:0.10504,
-    toic:3348.84, wellDepth:99.83, cableFt:100, tempFallback:10.1,
+    toic:3348.36, wellDepth:99.83, cableFt:100, tempFallback:10.1,
     lat:42.8505009, lng:-123.3859039,
     deployments:[ { loggerId:'2201323', ch:1, from:'2022-09-01T00:00:00Z', to:null, label:'Cellular logger 2201323', kind:'cell' } ],
     calibrations:[
-      { from:null, R0:8700.8, T0:8.9, P0:91.262, sensorElev:3254.20, zeroDate:'2023-11-20', zeroBy:'Bluestone',
-        basis:'Anchored to manual reading of Sep 2024 (sensor sits ~94.6 ft below TOIC, not at the 99.83 ft well bottom)' },
+      { from:null, R0:8700.8, T0:8.9, P0:91.262, sensorElev:3253.72, zeroDate:'2023-11-20', zeroBy:'Bluestone',
+        basis:'Anchored to manual reading of Sep 2024 (sensor sits ~94.6 ft below TOIC, not at the 99.83 ft well bottom). TOIC per Survey Systems topographic survey (issued 2 Nov 2026); sensor elevation lowered by the same amount, so manual-reading residuals are unchanged.' },
     ],
     manual:[ { t:'2024-09-18T07:00:00Z', window:['2024-09-17T07:00:00Z','2024-09-19T07:00:00Z'], dtw:78.37, note:'17–18 Sep 2024, time not recorded' } ],
     qa:[],
   },
-  { id:'mw2', name:'MW-2', shortName:'MW-2', color:'#e0a84f', minePool:false,
+  { id:'mw2', name:'MW-2', shortName:'MW-2', color:'#e0a84f', minePool:false, site:'MW-2 / MW-4R',
     sensorId:'2239179', sensorModel:'4500S-350 kPa', ratedKPa:350, A:-1.682e-7, B:-0.10548, K:-0.066979,
-    toic:3284.73, wellDepth:143.44, cableFt:150, tempFallback:8.69,
+    toic:3284.19, wellDepth:143.44, cableFt:150, tempFallback:8.69,
     lat:42.8553914, lng:-123.3835023,
     deployments:[
       { loggerId:'2201325', ch:1, from:'2022-09-01T00:00:00Z', to:'2025-05-01T00:00:00Z', label:'Cellular logger 2201325 · ch 1', kind:'cell' },
       { loggerId:'2565304', ch:1, from:'2026-05-19T00:00:00Z', to:null, label:'Cellular logger 2565304 · ch 1', kind:'cell' },
     ],
     calibrations:[
-      { from:null, R0:8973.3, T0:15.1, P0:91.262, sensorElev:3141.29, zeroDate:'2023-11-20', zeroBy:'Bluestone',
-        basis:'Documented sensor elevation; agrees with Sep 2024 manual reading' },
-      { from:'2026-09-16T22:39:00Z', R0:8954.3, T0:18.3, P0:89.958, sensorElev:3141.55, zeroDate:'2026-09-16 15:39 PDT', zeroBy:'EPA field team',
-        basis:'Anchored to manual readings 16 Sep 16:30 and 17 Sep 13:34 PDT (agree within 0.06 ft)' },
+      { from:null, R0:8973.3, T0:15.1, P0:91.262, sensorElev:3140.75, zeroDate:'2023-11-20', zeroBy:'Bluestone',
+        basis:'Documented sensor elevation; agrees with Sep 2024 manual reading. TOIC per Survey Systems topographic survey (issued 2 Nov 2026); sensor elevation lowered by the same amount, so manual-reading residuals are unchanged.' },
+      { from:'2026-09-16T22:39:00Z', R0:8954.3, T0:18.3, P0:90.025, sensorElev:3140.988, zeroDate:'2026-09-16 15:39 PDT', zeroBy:'EPA field team',
+        basis:'Anchored to manual readings 16 Sep 16:30 and 17 Sep 13:34 PDT (agree within 0.06 ft). P0 from the site barometer 2317984 (earlier versions used a Weather Underground reading, 89.958 kPa). TOIC per Survey Systems topographic survey (issued 2 Nov 2026); sensor elevation lowered by the same amount, so manual-reading residuals are unchanged.' },
     ],
     manual:[
       { t:'2024-09-18T07:00:00Z', window:['2024-09-17T07:00:00Z','2024-09-19T07:00:00Z'], dtw:88.94, note:'17–18 Sep 2024, time not recorded' },
@@ -811,9 +819,9 @@ const WELLS = [
     ],
     qa:[],
   },
-  { id:'mw4r', name:'MW-4R', shortName:'MW-4R', color:'#e05a4f', minePool:false,
+  { id:'mw4r', name:'MW-4R', shortName:'MW-4R', color:'#e05a4f', minePool:false, site:'MW-2 / MW-4R',
     sensorId:'2239176', sensorModel:'4500S-350 kPa', ratedKPa:350, A:-2.81e-7, B:-0.1049, K:0.26143,
-    toic:3284.46, wellDepth:273, cableFt:275, tempFallback:8.41,
+    toic:3284.34, wellDepth:273, cableFt:275, tempFallback:8.41,
     lat:42.8554779, lng:-123.3834248,
     overRangeNote:'Sensor carries ≈700 kPa (≈235 ft of water) — twice its 350 kPa rating and beyond Geokon’s 1.5× over-range limit. Readings are extrapolated beyond the calibration; elevations are anchored to manual readings and treated as provisional until the sensor is raised.',
     deployments:[
@@ -821,10 +829,10 @@ const WELLS = [
       { loggerId:'2565304', ch:2, from:'2026-05-19T00:00:00Z', to:null, label:'Cellular logger 2565304 · ch 2', kind:'cell' },
     ],
     calibrations:[
-      { from:null, R0:9316.7, T0:13.4, P0:91.262, sensorElev:3014.32, zeroDate:'2023-11-20', zeroBy:'Bluestone',
-        basis:'Anchored to manual reading of Sep 2024' },
-      { from:'2026-09-16T21:18:00Z', R0:9301.4, T0:14.0, P0:90.034, sensorElev:3016.16, zeroDate:'2026-09-16 14:18 PDT', zeroBy:'EPA field team',
-        basis:'Anchored to manual readings 16 Sep 16:30 and 17 Sep 13:40 PDT (agree within 0.04 ft)' },
+      { from:null, R0:9316.7, T0:13.4, P0:91.262, sensorElev:3014.20, zeroDate:'2023-11-20', zeroBy:'Bluestone',
+        basis:'Anchored to manual reading of Sep 2024. TOIC per Survey Systems topographic survey (issued 2 Nov 2026); sensor elevation lowered by the same amount, so manual-reading residuals are unchanged.' },
+      { from:'2026-09-16T21:18:00Z', R0:9301.4, T0:14.0, P0:90.101, sensorElev:3016.018, zeroDate:'2026-09-16 14:18 PDT', zeroBy:'EPA field team',
+        basis:'Anchored to manual readings 16 Sep 16:30 and 17 Sep 13:40 PDT (agree within 0.04 ft). P0 from the site barometer 2317984 (earlier versions used a Weather Underground reading, 90.034 kPa). TOIC per Survey Systems topographic survey (issued 2 Nov 2026); sensor elevation lowered by the same amount, so manual-reading residuals are unchanged.' },
     ],
     manual:[
       { t:'2024-09-18T07:00:00Z', window:['2024-09-17T07:00:00Z','2024-09-19T07:00:00Z'], dtw:36.26, note:'17–18 Sep 2024, time not recorded' },
@@ -857,13 +865,13 @@ const WELLS = [
   },
   { id:'mw24', name:'MW-24', shortName:'MW-24', color:'#c084fc', minePool:false, archived:true,
     sensorId:'2239177', sensorModel:'4500S-350 kPa', ratedKPa:350, A:-1.797e-7, B:-0.1032, K:0.1110,
-    toic:3490.51, wellDepth:185.213, cableFt:200, tempFallback:9.0, dryHeadFt:0.6,
+    toic:3490.16, wellDepth:185.213, cableFt:200, tempFallback:9.0, dryHeadFt:0.6,
     lat:null, lng:null,
     archiveNote:'Logger 2201322 moved to Formosa 1 Adit on 27 Jan 2026; no sensor or logger since.',
     deployments:[ { loggerId:'2201322', ch:1, from:'2023-11-21T00:00:00Z', to:'2026-01-27T18:22:00Z', label:'Cellular logger 2201322', kind:'cell' } ],
     calibrations:[
-      { from:null, R0:8826.4, T0:10.5, P0:91.029, sensorElev:3307.54, zeroDate:'2023-11-21', zeroBy:'Bluestone',
-        basis:'Anchored to manual readings 9–10 Jul 2025 (agree within 0.05 ft). The Sep 2024 reading differs by ~1.7 ft.' },
+      { from:null, R0:8826.4, T0:10.5, P0:91.029, sensorElev:3307.19, zeroDate:'2023-11-21', zeroBy:'Bluestone',
+        basis:'Anchored to manual readings 9–10 Jul 2025 (agree within 0.05 ft). The Sep 2024 reading differs by ~1.7 ft. TOIC per Survey Systems topographic survey (issued 2 Nov 2026); sensor elevation lowered by the same amount, so manual-reading residuals are unchanged.' },
     ],
     manual:[
       { t:'2024-09-18T07:00:00Z', window:['2024-09-17T07:00:00Z','2024-09-19T07:00:00Z'], dtw:180.84, note:'17–18 Sep 2024, time not recorded' },
@@ -876,12 +884,135 @@ const WELLS = [
       ['2026-01-13T15:30:00Z','2026-01-27T18:23:00Z','Sensor out of water before logger was moved'],
     ],
   },
+
+  // ══════════════════════════════════════════════════════════
+  //  NEW MONITORING POINTS (added Nov 2026; MW-10A/B, MW-13B, MW-16AR installed Dec 2026)
+  //
+  //  A well is shown as "Planned" until it has: sensorId + A, B, K, at least one deployment,
+  //  and at least one calibration. Fill those in and it goes live by itself — there is no flag to flip.
+  //
+  //  TO ACTIVATE A WELL, replace the nulls / empty lists (copy the pattern from MW-8R above):
+  //    lat, lng        surveyed position, then delete `approxLocation:true`
+  //    toic            top of inner casing, ft NAVD88 (survey)          — needed for depth to water
+  //    wellDepth       ft below TOIC;  cableFt: sensor cable length
+  //    sensorId, sensorModel ('4500S-350 kPa'), ratedKPa (350), A, B, K — from the Geokon calibration sheet
+  //    tempFallback    typical water temperature °C (≈9), used only when the thermistor reading is missing
+  //    deployments     [{ loggerId:'<LoRa logger serial>', ch:<channel>, from:'<UTC start>', to:null,
+  //                       label:'LoRa endpoint <serial> · ch <n>', kind:'lora', viaGateway:true }]
+  //    calibrations    [{ from:null, R0:<zero digits>, T0:<°C>, P0:<barometer kPa at zero>, sensorElev:<ft NAVD88>,
+  //                       zeroDate:'YYYY-MM-DD', zeroBy:'<who>', basis:'<how the sensor elevation was set>' }]
+  //                    sensorElev = TOIC − manual depth to water − water above sensor at that time
+  //    manual          [{ t:'<UTC time>', dtw:<ft below TOIC>, note:'' }]  — each hand measurement
+  //
+  //  site: wells sharing a `site` name share one tab with an A / B / Both switch.
+  //  unit: 'Alluvial' (shallow) or 'Bedrock' (deep).  loggerPlan: shown until a deployment exists.
+  // ══════════════════════════════════════════════════════════
+  // ── Installed December 2026 (Paragon / Kore; field forms 1–5 Dec 2026) ──
+  // Gauge factors: Geokon factory calibration reports, 28 Sep 2026 (polynomial A, B; thermal factor K).
+  // TOIC: MW-10A/B from the Survey Systems topographic survey (issued 2 Nov 2026); others from the Land Mark
+  //   monitoring-well survey (9–12 Nov 2026). Both NAVD88 (GEOID12A), Oregon South intl ft.
+  // Field zero: GK-404 digits in air after filter saturation. P0 is the SITE barometer (2317984, logger 2565304 ch 3)
+  //   at the zero time — the field forms recorded sea-level-adjusted pressure from a Canyonville weather station,
+  //   which cannot be used as station pressure.
+  // Sensor elevation: anchored to the paired manual readings (TOIC − depth to water − computed water above sensor);
+  //   the cable-mark depth is recorded in each basis for comparison.
+  { id:'mw10a', name:'MW-10A', shortName:'MW-10A', color:'#7dd3fc', minePool:false, site:'MW-10', unit:'Alluvial',
+    sensorId:'2650357', sensorModel:'4500S-350 kPa', ratedKPa:350, A:-8.435e-8, B:-0.1005, K:-0.1147,
+    toic:3349.74, wellDepth:63.29, cableFt:165, tempFallback:9.5,
+    lat:42.8517161, lng:-123.3821884,
+    deployments:[ { loggerId:'2659486', ch:1, from:'2026-12-04T00:30:00Z', to:null, label:'LoRa endpoint 2659486 · ch 1', kind:'lora', viaGateway:true } ],
+    calibrations:[
+      { from:null, R0:8689.93, T0:3.5, P0:89.869, sensorElev:3289.61, zeroDate:'2026-12-03 16:21 PST', zeroBy:'Paragon',
+        basis:'Anchored to manual readings 5 Dec 2026 09:05 and 09:15 PST (50.26 ft). Cable mark 61.00 ft below TOIC would put the sensor 0.87 ft lower.' },
+    ],
+    manual:[
+      { t:'2026-12-05T17:05:00Z', dtw:50.26, note:'Installation paired reading (Paragon)' },
+      { t:'2026-12-05T17:15:00Z', dtw:50.26, note:'Installation paired reading (Paragon)' },
+    ],
+    qa:[] },
+  { id:'mw10b', name:'MW-10B', shortName:'MW-10B', color:'#0ea5e9', minePool:false, site:'MW-10', unit:'Bedrock',
+    sensorId:'2650355', sensorModel:'4500S-350 kPa', ratedKPa:350, A:-7.53e-8, B:-0.09163, K:-0.1155,
+    toic:3349.17, wellDepth:145.17, cableFt:195, tempFallback:9.3,
+    lat:42.8517252, lng:-123.3821331,
+    deployments:[ { loggerId:'2659486', ch:2, from:'2026-12-04T00:40:00Z', to:null, label:'LoRa endpoint 2659486 · ch 2', kind:'lora', viaGateway:true } ],
+    calibrations:[
+      { from:null, R0:8630.63, T0:3.5, P0:89.872, sensorElev:3207.30, zeroDate:'2026-12-03 16:31 PST', zeroBy:'Paragon',
+        basis:'Anchored to manual readings 5 Dec 2026 09:05 and 09:15 PST (92.68 ft). Cable mark 143.00 ft below TOIC would put the sensor 1.13 ft lower.' },
+    ],
+    manual:[
+      { t:'2026-12-05T17:05:00Z', dtw:92.68, note:'Installation paired reading (Paragon)' },
+      { t:'2026-12-05T17:15:00Z', dtw:92.68, note:'Installation paired reading (Paragon)' },
+    ],
+    qa:[] },
+  { id:'mw13b', name:'MW-13B', shortName:'MW-13B', color:'#facc15', minePool:false, site:'MW-13', unit:'Bedrock',
+    sensorId:'2650354', sensorModel:'4500S-350 kPa', ratedKPa:350, A:-3.713e-8, B:-0.08006, K:-0.1249,
+    toic:2838.29, wellDepth:182.30, cableFt:195, tempFallback:8.6,
+    lat:42.8529475, lng:-123.3883833,
+    deployments:[ { loggerId:'2659484', ch:1, from:'2026-12-01T19:45:00Z', to:null, label:'LoRa endpoint 2659484', kind:'lora', viaGateway:true } ],
+    calibrations:[
+      { from:null, R0:8776.47, T0:14.0, P0:89.712, sensorElev:2658.57, zeroDate:'2026-12-01 11:40 PST', zeroBy:'Paragon',
+        basis:'Anchored to manual readings 4 Dec 2026 16:21 and 16:31 PST (97.00 ft). Cable mark 180.00 ft below TOIC would put the sensor 0.28 ft lower. Factory zero 8662 digits at 24.4 °C, 989 mbar (factory report).' },
+    ],
+    manual:[
+      { t:'2026-12-05T00:21:00Z', dtw:97.00, note:'Installation paired reading (Paragon)' },
+      { t:'2026-12-05T00:31:00Z', dtw:97.00, note:'Installation paired reading (Paragon)' },
+    ],
+    qa:[] },
+  { id:'mw16ar', name:'MW-16AR', shortName:'MW-16AR', color:'#bef264', minePool:false, site:'MW-16', unit:'Alluvial',
+    sensorId:'2650358', sensorModel:'4500S-350 kPa', ratedKPa:350, A:-1.162e-9, B:-0.08593, K:-0.1195,
+    toic:2568.38, wellDepth:18.85, cableFt:30, tempFallback:10.5,
+    lat:42.8464494, lng:-123.3822066,
+    deployments:[ { loggerId:'2659483', ch:1, from:'2026-12-02T18:16:00Z', to:null, label:'LoRa endpoint 2659483', kind:'lora', viaGateway:true } ],
+    calibrations:[
+      { from:null, R0:8815.37, T0:4.1, P0:89.970, sensorElev:2550.39, zeroDate:'2026-12-02 09:41 PST', zeroBy:'Paragon',
+        basis:'Anchored to manual readings 5 Dec 2026 10:28 and 10:38 PST (12.68 ft). Cable mark 17.85 ft below TOIC would put the sensor 0.14 ft higher. Surveyed as “Monitoring Well 16A”.' },
+    ],
+    manual:[
+      { t:'2026-12-05T18:28:00Z', dtw:12.68, note:'Installation paired reading (Paragon)' },
+      { t:'2026-12-05T18:38:00Z', dtw:12.68, note:'Installation paired reading (Paragon)' },
+    ],
+    qa:[] },
+  { id:'mw16b', name:'MW-16B', shortName:'MW-16B', color:'#84cc16', minePool:false, site:'MW-16', unit:'Bedrock', artesian:true,
+    sensorId:null, sensorModel:null, ratedKPa:null, A:null, B:null, K:null,
+    toic:2573.53, transducerPortElev:2573.59, wellDepth:null, cableFt:null, tempFallback:9.0,
+    lat:42.8462817, lng:-123.3819807,
+    loggerPlan:'Own single-channel LoRa logger (planned spring/summer 2027)',
+    plannedNote:'Typically artesian: the water level can stand above the top of casing, so depth to water will read negative (shown as head above the casing). The surveyed transducer port on the sealed wellhead is at 2,573.59 ft. MW-16AR and MW-16B are about 100 ft apart.',
+    deployments:[], calibrations:[], manual:[], qa:[] },
+  { id:'mw19a', name:'MW-19A', shortName:'MW-19A', color:'#fdba74', minePool:false, site:'MW-19', unit:'Alluvial',
+    sensorId:'2650359', sensorModel:'4500S-350 kPa', ratedKPa:350, A:2.208e-8, B:-0.08953, K:-0.1249,
+    toic:3027.81, wellDepth:null, cableFt:65, tempFallback:10.5,
+    lat:42.8492099, lng:-123.3848525,
+    deployments:[ { loggerId:'2659487', ch:1, from:'2026-12-04T22:00:00Z', to:null, label:'LoRa endpoint 2659487 · ch 1', kind:'lora', viaGateway:true } ],
+    // calibrations stays empty until the field form arrives (zero reading, cable depth, paired manual reading)
+    calibrations:[], manual:[], qa:[],
+    plannedNote:'The logger has reported since 4 Dec 2026, but the installation field form (field zero, sensor depth and paired manual readings) has not been received, so water levels cannot be computed yet. Factory zero 8572 digits at 23.8 °C, 988.7 mbar.' },
+  { id:'mw19b', name:'MW-19B', shortName:'MW-19B', color:'#f97316', minePool:false, site:'MW-19', unit:'Bedrock',
+    sensorId:null, sensorModel:null, ratedKPa:null, A:null, B:null, K:null,
+    toic:3028.11, wellDepth:null, cableFt:null, tempFallback:9.0,
+    lat:42.8491875, lng:-123.3848732,
+    loggerPlan:'Channel 2 of the MW-19 multi-channel LoRa logger 2659487 (planned spring/summer 2027)',
+    deployments:[], calibrations:[], manual:[], qa:[] },
+  // Pressure sensor on the new horizontal drain near the Silver Butte Adit. Not a well: no TOIC or depth to water.
+  // (minePool stays false until it is decided whether this sensor should drive the 3,370 ft alert.)
+  { id:'sbadrain', name:'SBA Drain Line', shortName:'SBA Drain', color:'#ff6fc8', minePool:false, kind:'drain', unit:'Drain line',
+    sensorId:null, sensorModel:null, ratedKPa:null, A:null, B:null, K:null,
+    toic:null, wellDepth:null, cableFt:null, tempFallback:9.0,
+    lat:42.85395571412951, lng:-123.38380066405468, approxLocation:true,
+    loggerPlan:'Single-channel LoRa logger',
+    plannedNote:'Pressure sensor on the horizontal drain drilled toward the Silver Butte Adit workings. Once installed it will show the water pressure in the drain as an elevation, alongside MW-8R.',
+    deployments:[], calibrations:[], manual:[], qa:[] },
 ];
+
+// Monitoring points with no sensor calibration yet (planned, or installed without a field form) are left out of
+// this build; the list above is kept identical to the desktop build's so the two never drift apart.
+const wellReady = w => !!(w.sensorId && w.A!=null && w.B!=null && w.K!=null && w.deployments.length && w.calibrations.length);
+const WELLS = WELLS_ALL.filter(w=>w.archived || wellReady(w));
 
 const GATEWAY = {
   id:'lora-gateway', name:'LoRa Cellular Gateway', shortName:'Gateway', color:'#3b9edd',
   loggerId:'2621054', model:'8910-GTW-LTM', imei:'359671680007155', network:'LoRa (US915, star) → LTE-M',
-  lat:42.85153649037212, lng:-123.38471596335933, serves:['mw8r'], since:'2026-05-07T00:00:00Z',
+  lat:42.85153649037212, lng:-123.38471596335933, serves:['mw8r','mw10a','mw10b','mw13b','mw16ar'], since:'2026-05-07T00:00:00Z',
 };
 
 // Pre-parse times
@@ -1193,8 +1324,9 @@ async function loadGateway(){
     st.volt=volt.filter(r=>r.voltage!=null).map(r=>({t:r.t,v:r.voltage}));
     st.temp=temp.filter(r=>r.temperature!=null).map(r=>({t:r.t,v:r.temperature}));
     st.lastComm = info?.properties?.lastComm ? Date.parse(info.properties.lastComm) : (st.volt.at(-1)?.t ?? null);
-    const lora=S.mw8r.obs.filter(o=>o.dep?.viaGateway);
-    st.lastRelay = lora.length ? lora[lora.length-1].t : null;
+    // most recent reading relayed by the gateway from any LoRa well
+    st.lastRelay = GATEWAY.serves.map(id=>S[id]?.obs.filter(o=>o.dep?.viaGateway).at(-1)?.t).filter(t=>t!=null).reduce((a,b)=>Math.max(a,b),-Infinity);
+    if(!isFinite(st.lastRelay)) st.lastRelay=null;
     const cfg=info?.configuration||{};
     const ri=Number(cfg.logging?.readInterval);
     st.readInterval = isFinite(ri)&&ri>0 ? (ri>=600? Math.round(ri/60)+' min' : ri+' min') : '—';
@@ -1438,7 +1570,7 @@ function renderHomeCards(){
     </div>
     <div class="wov-gateway-data">
       <div class="wov-gateway-row"><span>Check-in</span><span>${gv(g.lastComm?fmtAge(g.lastComm):'—')}</span></div>
-      <div class="wov-gateway-row"><span>MW-8R data</span><span>${gv(g.lastRelay?fmtAge(g.lastRelay):'—')}</span></div>
+      <div class="wov-gateway-row"><span>Relayed data</span><span>${gv(g.lastRelay?fmtAge(g.lastRelay):'—')}</span></div>
       <div class="wov-gateway-row"><span>Battery</span><span>${gv(g.volt.length?fmtNum(g.volt.at(-1).v,2)+' V':'—')}</span></div>
     </div>
   </div>`;
@@ -1723,11 +1855,11 @@ function renderGatewayPage(){
   page.innerHTML=`<div class="container">
     <div class="well-header"><h1 style="color:${GATEWAY.color}">${GATEWAY.name}</h1>
       <div class="well-header-sub">${online?'<span class="chip ok"><span class="ts online"></span>Online</span>':'<span class="chip warn"><span class="ts offline"></span>Offline</span>'}
-      <span>Relays MW-8R over LoRa to the cellular network</span></div></div>
-    ${online?'':`<div class="notice warn"><strong>Gateway offline.</strong> No check-in since ${fmtFull(g.lastComm)} (${fmtAge(g.lastComm)}). Battery was ${lastV?fmtNum(lastV.v,2)+' V':'—'} at last report${lastV&&lastV.v>4.0?', so this is not a low-battery shutdown':''}. MW-8R readings are buffered on the LoRa endpoint and should backfill when the gateway reconnects.</div>`}
+      <span>Relays the LoRa wells to the cellular network</span></div></div>
+    ${online?'':`<div class="notice warn"><strong>Gateway offline.</strong> No check-in since ${fmtFull(g.lastComm)} (${fmtAge(g.lastComm)}). Battery was ${lastV?fmtNum(lastV.v,2)+' V':'—'} at last report${lastV&&lastV.v>4.0?', so this is not a low-battery shutdown':''}. Readings are buffered on the LoRa endpoints and should backfill when the gateway reconnects.</div>`}
     <div class="key-metrics">
       <div class="metric-item"><div class="metric-label">Last check-in</div><div class="metric-val small">${fmtAge(g.lastComm)}</div><div class="metric-sub">${fmtFull(g.lastComm)}</div></div>
-      <div class="metric-item"><div class="metric-label">Last MW-8R data</div><div class="metric-val small">${fmtAge(g.lastRelay)}</div><div class="metric-sub">${fmtFull(g.lastRelay)}</div></div>
+      <div class="metric-item"><div class="metric-label">Last relayed data</div><div class="metric-val small">${fmtAge(g.lastRelay)}</div><div class="metric-sub">${fmtFull(g.lastRelay)}</div></div>
       <div class="metric-item"><div class="metric-label">Battery</div><div class="metric-val small">${lastV?fmtNum(lastV.v,2):'—'}<span class="metric-unit">V</span></div><div class="metric-sub">${lastV?fmtFull(lastV.t):''}</div></div>
       <div class="metric-item"><div class="metric-label">Logging</div><div class="metric-val small">${esc(g.readInterval)}</div><div class="metric-sub">${esc(g.powerMode)}</div></div>
     </div>
