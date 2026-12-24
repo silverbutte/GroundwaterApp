@@ -732,12 +732,12 @@ a:hover{text-decoration:underline}
 <script>
 'use strict';
 // ══════════════════════════════════════════════════════════
-//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.6.2
+//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.6.3
 //  Phone-first build published on GitHub Pages (also works on tablets and desktops).
 //  The desktop build (with the 3D view) is a separate file; the water-level calculation
 //  and the WELLS / BARO configuration below must stay identical in both.
 // ══════════════════════════════════════════════════════════
-const APP_VERSION = '7.6.2';
+const APP_VERSION = '7.6.3';
 const APP_BUILD   = '2026-12-24';
 const EMBEDDED_API_TOKEN = ''; // must stay empty here — never commit a token to the public repo
 
@@ -1067,7 +1067,7 @@ const wellById = id => WELLS.find(w=>w.id===id);
 //  STATE
 // ══════════════════════════════════════════════════════════
 const S = {};
-WELLS.forEach(w=>{ S[w.id]={ status:'idle', obs:[], valid:[], volt:[], latest:null, lastComm:null, loaded:false, error:null }; });
+WELLS.forEach(w=>{ S[w.id]={ status:'idle', obs:[], valid:[], volt:[], ltemp:[], latest:null, lastComm:null, loaded:false, error:null }; });
 S[GATEWAY.id] = { status:'idle', volt:[], temp:[], info:null, lastComm:null, loaded:false };
 S.barometer = { status:'idle', loaded:false };
 let activeTab='home', reqId=1, homeMap=null, refreshTimer=null, apiToken='';
@@ -1299,14 +1299,22 @@ function computeObs(well, raw, tempInfo){
 
 function median(arr){ if(!arr.length) return null; const s=[...arr].sort((a,b)=>a-b); const m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; }
 
+// Logger internal temperature. A failed measurement reads about -17 °C (seen twice on logger 2438725, once as its battery died):
+// a value below -15 °C is dropped when it is also more than 15 °C from the reading before or after it. Nothing else is removed.
+function cleanLoggerTemps(rows,dep){
+  const r=rows.filter(x=>x.temperature!=null), off=(x,y)=>y&&Math.abs(y.t-x.t)<9*3600e3&&Math.abs(y.temperature-x.temperature)>15;
+  return r.filter((x,i)=>!(x.temperature<-15&&(off(x,r[i-1])||off(x,r[i+1])))).map(x=>({t:x.t,v:x.temperature,dep}));
+}
+
 async function loadWellData(well){
   const st=S[well.id];
   st.status='loading';
   try{
     const parts=await Promise.all(well.deployments.map(async dep=>{
-      const [rows, volts]=await Promise.all([
+      const [rows, volts, ltemps]=await Promise.all([
         getSeries(dep.loggerId,{loggerChannel:dep.ch},['frequency','temperature'],['Hz','°C'],dep._from,dep._to),
         getSeries(dep.loggerId,{diagnostic:true,sensorChannel:1},['voltage'],['V'],dep._from,dep._to).catch(()=>[]),
+        getSeries(dep.loggerId,{diagnostic:true,sensorChannel:2},['temperature'],['°C'],dep._from,dep._to).catch(()=>null),
       ]);
       // temperature screening within the deployment
       const temps=rows.map(r=>r.temperature).filter(v=>v!=null);
@@ -1325,24 +1333,21 @@ async function loadWellData(well){
         }
         const o=computeObs(well,r,tInfo); o.dep=dep; obs.push(o);
       }
-      return {obs, volts:volts.filter(v=>v.voltage!=null).map(v=>({t:v.t, v:v.voltage, dep}))};
+      return {obs, volts:volts.filter(v=>v.voltage!=null).map(v=>({t:v.t, v:v.voltage, dep})),
+        ltemps: ltemps?cleanLoggerTemps(ltemps,dep):st.ltemp.filter(x=>x.dep===dep)};   // keep what was loaded if a refresh fails
     }));
     st.obs=parts.flatMap(p=>p.obs).sort((a,b)=>a.t-b.t);
     st.valid=st.obs.filter(o=>!o.excluded);
     st.volt=parts.flatMap(p=>p.volts).sort((a,b)=>a.t-b.t);
+    st.ltemp=parts.flatMap(p=>p.ltemps).sort((a,b)=>a.t-b.t);
     st.latest=st.valid[st.valid.length-1]||null;
     // last check-in for the currently active logger
     const live=well.deployments.find(d=>d._to==null);
     if(live){
-      // LoRa endpoints: internal logger temperature for the gateway's LoRa Links table (only the newest value is shown)
-      const tFrom=Math.max(live._from??0,(st.volt.at(-1)?.t??st.latest?.t??Date.now())-2*DAY_MS);
-      const [info,temps]=await Promise.all([
-        geokon('getLogger',{serialId:live.loggerId}).catch(()=>null),
-        live.viaGateway?getSeries(live.loggerId,{diagnostic:true,sensorChannel:2},['temperature'],['°C'],tFrom,null).catch(()=>null):null,
-      ]);
+      const info=await geokon('getLogger',{serialId:live.loggerId}).catch(()=>null);
       st.lastComm=info?.properties?.lastComm||null; if(info) st.loggerInfo=info;
-      const lt=temps?.filter(r=>r.temperature!=null).at(-1);
-      if(lt) st.loggerTemp={t:lt.t,v:lt.temperature};
+      const lt=st.ltemp.filter(x=>x.dep===live).at(-1);   // newest internal logger temperature, for the summary tables
+      if(lt) st.loggerTemp={t:lt.t,v:lt.v};
     }
     st.loaded=true; st.error=null;
     if(well.archived) st.status='archived';
@@ -1789,7 +1794,7 @@ function renderWellPage(well){
   const tUnit=UI.tempUnit[well.id];
   const mode=(UI.mode[well.id]==='dtw'&&well.toic==null)?'change':(WMODES[UI.mode[well.id]]?UI.mode[well.id]:'change');
   const modeSeg=`<div class="seg fill" role="group" aria-label="Chart value">${Object.entries(WMODES).map(([k,m])=>`<button type="button" class="${mode===k?'active':''}" ${k==='dtw'&&well.toic==null?'disabled title="No top-of-casing elevation for this location"':''} onclick="setWellMode('${well.id}','${k}')">${m.label}</button>`).join('')}</div>`;
-  const ids={elev:`ec-${well.id}`,delta:`dc-${well.id}`,temp:`tc-${well.id}`,volt:`vc-${well.id}`};
+  const ids={elev:`ec-${well.id}`,delta:`dc-${well.id}`,temp:`tc-${well.id}`,volt:`vc-${well.id}`,ltemp:`lc-${well.id}`};
   const chip=well.archived?'<span class="chip">Archived</span>'
     :alert?'<span class="chip bad"><span class="ts alerting"></span>Alert</span>'
     :st.status==='online'?'<span class="chip ok"><span class="ts online"></span>Online</span>'
@@ -1814,6 +1819,7 @@ function renderWellPage(well){
     ${chartPanel(ids.delta,'Daily change','Net change from one day’s last reading to the next (Pacific time)')}
     ${chartPanel(ids.temp,'Sensor temperature','Piezometer thermistor · cellular loggers report in coarse steps',unitSeg(well.id,tUnit))}
     ${chartPanel(ids.volt,'Logger battery','Voltage, by logger')}
+    ${chartPanel(ids.ltemp,'Logger temperature','Inside the logger enclosure, by logger',unitSeg(well.id,tUnit))}
     ${renderFieldChecks(well)}
     ${renderCalibrationTable(well)}
     <button class="info-trigger" type="button" onclick="openModal('${well.id}')">${INFO_ICON} Device &amp; calibration details</button>
@@ -1831,9 +1837,10 @@ function renderWellPage(well){
   drawDailyBars(ids.delta, dailyChange(vis), well.color);
   const isF=tUnit==='F';
   drawTimeChart(ids.temp,{series:[{id:'t',label:'Temperature',color:'#f0b257',data:vis.filter(o=>o.Tmeasured).map(o=>({t:o.t,v:isF?cToF(o.T):o.T}))}],unit:isF?'°F':'°C',dec:2,yLabel:isF?'°F':'°C',height:200,domainEnd:now,ariaLabel:well.name+' sensor temperature'});
-  const deps=[...new Set(st.volt.map(v=>v.dep))];
+  const deps=[...new Set([...st.volt,...st.ltemp].map(v=>v.dep))].sort((a,b)=>(a._from??0)-(b._from??0));   // one color per logger, the same in both charts
   const pal=['#8598ad','#3b9edd','#4fc3a8','#a78bfa'];
   drawTimeChart(ids.volt,{series:deps.map((d,i)=>({id:'v'+i,label:d.label,color:pal[i%pal.length],data:st.volt.filter(v=>v.dep===d&&v.t>=t0).map(v=>({t:v.t,v:v.v}))})).filter(s=>s.data.length),unit:'V',dec:2,yLabel:'Volts',height:200,domainEnd:now,legend:deps.length>1,ariaLabel:well.name+' logger battery voltage'});
+  drawTimeChart(ids.ltemp,{series:deps.map((d,i)=>({id:'l'+i,label:d.label,color:pal[i%pal.length],data:st.ltemp.filter(v=>v.dep===d&&v.t>=t0).map(v=>({t:v.t,v:isF?cToF(v.v):v.v}))})).filter(s=>s.data.length),unit:isF?'°F':'°C',dec:1,yLabel:isF?'°F':'°C',height:200,domainEnd:now,legend:deps.length>1,ariaLabel:well.name+' logger temperature'});
 }
 const WMODES={
   elev:{label:'Elevation',title:'Water surface elevation',yLabel:'ft NAVD88',hint:'Feet NAVD88'},
