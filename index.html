@@ -240,6 +240,17 @@ a:hover{text-decoration:underline}
 .data-table th{text-align:left;color:var(--muted);font-weight:500;padding:7px 12px 7px 0;border-bottom:1px solid var(--border2);white-space:nowrap}
 .data-table td{padding:8px 12px 8px 0;border-bottom:1px solid var(--border);vertical-align:top;color:var(--text)}
 .data-table tr:last-child td{border-bottom:none}
+.batt{display:inline-flex;align-items:center;gap:5px;border:1px solid currentColor;border-radius:999px;padding:1px 8px 1px 6px;font-weight:500;white-space:nowrap}
+.batt svg{width:18px;height:10px;flex:none}
+.batt.good{color:#5fe0b5;background:rgba(95,224,181,.10)}.batt.marginal{color:#f2cf5b;background:rgba(242,207,91,.10)}
+.batt.poor{color:#ff9b52;background:rgba(255,155,82,.12)}.batt.dead{color:#ff6f66;background:rgba(255,111,102,.14)}.batt.none{color:var(--muted)}
+.ll-last{color:#fff;font-weight:600;white-space:nowrap}.ll-last.old{color:var(--warn)}
+.ll-ep,.ll-v{white-space:nowrap}.ll-ch{color:var(--muted)}
+.ll-batt{display:inline-flex;align-items:center;gap:4px 9px}
+.data-table.links td{vertical-align:middle}.data-table.links th{vertical-align:bottom}.data-table.links tr>:last-child{padding-right:0}
+.links-key{font-size:11.5px;color:var(--muted);line-height:1.5;padding:0 16px 16px}
+@media (max-width:560px){.data-table.links th{white-space:normal;line-height:1.25}.data-table.links th,.data-table.links td{padding-right:6px}.ll-ch{display:block}.ll-batt{flex-direction:column;align-items:flex-start}.batt{font-size:11px;gap:4px;padding:0 6px 0 5px}}
+@media (max-width:365px){.data-table.links{font-size:11px}.data-table.links th,.data-table.links td{padding-right:4px}.batt{font-size:10px}.batt svg{width:15px}}
 .data-table .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .data-table td.note{color:var(--muted);font-size:11.5px;line-height:1.5;min-width:190px}
 .data-table td.ok{color:var(--success)}.data-table td.warn{color:var(--warn)}.data-table td.bad{color:var(--danger)}
@@ -721,12 +732,12 @@ a:hover{text-decoration:underline}
 <script>
 'use strict';
 // ══════════════════════════════════════════════════════════
-//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.6.0
+//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.6.1
 //  Phone-first build published on GitHub Pages (also works on tablets and desktops).
 //  The desktop build (with the 3D view) is a separate file; the water-level calculation
 //  and the WELLS / BARO configuration below must stay identical in both.
 // ══════════════════════════════════════════════════════════
-const APP_VERSION = '7.6.0';
+const APP_VERSION = '7.6.1';
 const APP_BUILD   = '2026-12-24';
 const EMBEDDED_API_TOKEN = ''; // must stay empty here — never commit a token to the public repo
 
@@ -1322,8 +1333,15 @@ async function loadWellData(well){
     // last check-in for the currently active logger
     const live=well.deployments.find(d=>d._to==null);
     if(live){
-      try{ const info=await geokon('getLogger',{serialId:live.loggerId}); st.lastComm=info?.properties?.lastComm||null; st.loggerInfo=info; }
-      catch(e){ st.lastComm=null; }
+      // LoRa endpoints: internal logger temperature for the gateway's LoRa Links table (only the newest value is shown)
+      const tFrom=Math.max(live._from??0,(st.volt.at(-1)?.t??st.latest?.t??Date.now())-2*DAY_MS);
+      const [info,temps]=await Promise.all([
+        geokon('getLogger',{serialId:live.loggerId}).catch(()=>null),
+        live.viaGateway?getSeries(live.loggerId,{diagnostic:true,sensorChannel:2},['temperature'],['°C'],tFrom,null).catch(()=>null):null,
+      ]);
+      st.lastComm=info?.properties?.lastComm||null; if(info) st.loggerInfo=info;
+      const lt=temps?.filter(r=>r.temperature!=null).at(-1);
+      if(lt) st.loggerTemp={t:lt.t,v:lt.temperature};
     }
     st.loaded=true; st.error=null;
     if(well.archived) st.status='archived';
@@ -1879,15 +1897,46 @@ function toggleTempUnit(id){ UI.tempUnit[id]=UI.tempUnit[id]==='F'?'C':'F'; if(i
 // ══════════════════════════════════════════════════════════
 //  GATEWAY PAGE
 // ══════════════════════════════════════════════════════════
+// ── LoRa Links table ──
+// Endpoint loggers run on two lithium D cells; Geokon's 8910 manual (5.2) says to replace them below 3.0–2.9 V.
+// Their voltage stays nearly flat until close to the end, so "Marginal" starts well above that limit.
+const BATT_LEVELS=[ {min:3.3,key:'good',label:'Good',bars:3}, {min:3.1,key:'marginal',label:'Marginal',bars:2}, {min:2.9,key:'poor',label:'Poor',bars:1}, {min:-Infinity,key:'dead',label:'Dead',bars:0} ];
+const STALE_MS=72*3600*1000;
+// Median of the last 24 h of reports: single-hour dips (cold weather, radio load) do not change the rating.
+function loggerBattery(w,ep){
+  const v=S[w.id].volt.filter(x=>x.dep===ep), last=v.at(-1); if(!last) return null;
+  const mv=median(v.filter(x=>x.t>last.t-DAY_MS).map(x=>x.v)), stale=Date.now()-last.t>=STALE_MS;
+  let lvl=BATT_LEVELS.find(l=>mv>=l.min);
+  if(stale) lvl=mv<3.1?BATT_LEVELS[3]:{key:'none',label:'No data',bars:0};   // silent logger: dead only if it was already low
+  return {v:mv,t:last.t,lvl};
+}
+function batteryPill(l){
+  return `<span class="batt ${l.key}"><svg viewBox="0 0 22 12" aria-hidden="true"><rect x=".75" y=".75" width="17.5" height="10.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="19.6" y="3.8" width="2" height="4.4" rx="1" fill="currentColor"/>${[0,1,2].slice(0,l.bars).map(i=>`<rect x="${3+i*4.6}" y="3" width="3.6" height="6" rx=".8" fill="currentColor"/>`).join('')}</svg>${l.label}</span>`;
+}
+// Under 72 h: whole hours since the last reading. Older: just the date (Pacific).
+function lastReadingCell(t){
+  if(t==null) return '—';
+  const age=Date.now()-t, h=Math.floor(age/3600000);
+  return age<STALE_MS ? `<span class="ll-last" title="${fmtFull(t)}">${h<1?'&lt; 1 h ago':h+' h ago'}</span>` : `<span class="ll-last old" title="${fmtFull(t)}">${localDateStr(new Date(t))}</span>`;
+}
+function loraLinkCells(w,isF){
+  const ep=w.deployments.find(x=>x.viaGateway&&x._to==null), st=S[w.id];
+  if(w.planned) return '<td>—</td><td><span class="badge" style="margin-left:0">PLANNED</span></td><td>—</td><td class="num">—</td>';
+  const b=ep?loggerBattery(w,ep):null, lt=st.loggerTemp;
+  return `<td class="ll-ep">${ep?`${ep.loggerId} <span class="ll-ch">ch ${ep.ch||1}</span>`:'—'}</td><td>${lastReadingCell(st.latest?.t)}</td>
+    <td>${b?`<span class="ll-batt" title="Median of the last 24 h of reports, to ${fmtFull(b.t)}"><span class="ll-v">${fmtNum(b.v,2)} V</span>${batteryPill(b.lvl)}</span>`:'—'}</td>
+    <td class="num">${lt?`<span title="${fmtFull(lt.t)}">${fmtNum(isF?cToF(lt.v):lt.v,0)}°${isF?'F':'C'}</span>`:'—'}</td>`;
+}
+const LORA_LINKS_HEAD='<thead><tr><th>Well</th><th>Endpoint</th><th>Latest reading</th><th>Battery</th><th class="num">Logger temp</th></tr></thead>';
+const LORA_LINKS_KEY='Battery: good 3.3 V and up · marginal 3.1–3.3 · poor 2.9–3.1 · dead below 2.9. Geokon says to replace the D cells at 2.9–3.0 V.';
 function renderGatewayPage(){
   const page=document.getElementById('page-'+GATEWAY.id); if(!page) return;
   const g=S[GATEWAY.id];
   if(!g.loaded){ page.innerHTML=pageLoadingHtml(GATEWAY.name,GATEWAY.color,g); return; }
   const online=g.status==='online', range=UI.range[GATEWAY.id], t0=rangeStart(range);
   const lastV=g.volt.at(-1);
-  const links=GATEWAY.serves.map(id=>{ const w=wellById(id), d=haversineM(GATEWAY,w), ep=w.deployments.find(x=>x.viaGateway&&x._to==null);
-    return `<tr><td>${w.name}</td><td>${ep?'LoRa endpoint '+ep.loggerId:'—'}</td><td class="num">${(d/1000).toFixed(2)} km (${Math.round(d*3.28084).toLocaleString()} ft)</td><td>${S[w.id].latest?fmtFull(S[w.id].latest.t):'—'}</td></tr>`; }).join('');
   const isF=UI.tempUnit[GATEWAY.id]==='F';
+  const links=GATEWAY.serves.map(id=>{ const w=wellById(id); return `<tr><td style="white-space:nowrap;font-weight:500">${w.name}</td>${loraLinkCells(w,isF)}</tr>`; }).join('');
   page.innerHTML=`<div class="container">
     <div class="well-header"><h1 style="color:${GATEWAY.color}">${GATEWAY.name}</h1>
       <div class="well-header-sub">${online?'<span class="chip ok"><span class="ts online"></span>Online</span>':'<span class="chip warn"><span class="ts offline"></span>Offline</span>'}
@@ -1902,7 +1951,7 @@ function renderGatewayPage(){
     <div class="chart-controls" style="margin:0 0 12px">${rangeButtons('setGatewayRange',range).replace('seg grow','seg fill')}</div>
     ${chartPanel('gvc','Battery',chartHint())}
     ${chartPanel('gtc','Enclosure temperature','Internal sensor',unitSeg(GATEWAY.id,UI.tempUnit[GATEWAY.id]))}
-    ${foldPanel('gw-links','LoRa links',esc(GATEWAY.network),`<div class="table-wrap"><table class="data-table"><thead><tr><th>Well</th><th>Endpoint</th><th class="num">Distance</th><th>Latest reading</th></tr></thead><tbody>${links}</tbody></table></div>`)}
+    ${foldPanel('gw-links','LoRa links',esc(GATEWAY.network),`<div class="table-wrap"><table class="data-table links">${LORA_LINKS_HEAD}<tbody>${links}</tbody></table></div><div class="links-key">${LORA_LINKS_KEY}</div>`)}
     <button class="info-trigger" type="button" onclick="openModal('${GATEWAY.id}')">${INFO_ICON} Gateway details</button>
   </div>`;
   drawTimeChart('gvc',{series:[{id:'gv',label:'Battery',color:GATEWAY.color,data:g.volt.filter(v=>v.t>=t0)}],unit:'V',dec:2,yLabel:'Volts',height:200,domainEnd:Date.now(),ariaLabel:'Gateway battery voltage'});

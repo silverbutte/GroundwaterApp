@@ -2,7 +2,7 @@
 
 Single-file web viewer for a groundwater and mine-pool monitoring network. It reads Geokon vibrating-wire piezometer data from the Geokon cloud API (`data.geokon.com`). You enter your API token once; it is stored only in your browser.
 
-**Version 7.6.0 (2026-12-24)** — designed for phones; on larger screens a site map is added.
+**Version 7.6.1 (2026-12-24)** — designed for phones; on larger screens a site map is added.
 
 ## Using the charts
 - **Phone:** touch a chart and slide sideways to read values; swipe up or down to scroll the page as usual. Pinch to zoom in time, and double-tap or press **Reset zoom** to go back.
@@ -16,7 +16,7 @@ Single-file web viewer for a groundwater and mine-pool monitoring network. It re
 - **Overview:** the mine pool level and how far it is below its alert level, each well's latest reading with a 7-day sparkline, and one chart of all wells (elevation, depth to water, or change).
 - **Wells:** the full record for each monitoring well, across every logger it has used.
 - **Archived:** decommissioned monitoring locations and their historical records.
-- **LoRa cellular gateway:** status, battery, temperature, and the wells it relays.
+- **LoRa cellular gateway:** status, battery and temperature, plus a table of the loggers it relays: latest reading, battery level (good, marginal, poor or dead) and logger temperature.
 - **Barometer:** station pressure (kPa, mbar or inHg), 24-hour change and temperature from the on-site barometer used to correct every well.
 - **Weather station:** daily precipitation and the year-to-date total, as bars or a calendar. Days the station did not report are hatched as "No data" (never shown as zero), and the panel is marked when the last daily total is more than 24 hours old.
 - **Stream gauge:** discharge from a nearby USGS gauge.
