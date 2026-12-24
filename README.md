@@ -2,7 +2,7 @@
 
 Single-file web viewer for a groundwater and mine-pool monitoring network. It reads Geokon vibrating-wire piezometer data from the Geokon cloud API (`data.geokon.com`). You enter your API token once; it is stored only in your browser.
 
-**Version 7.5.0 (2026-12-19)** — designed for phones; on larger screens a site map is added.
+**Version 7.6.0 (2026-12-24)** — designed for phones; on larger screens a site map is added.
 
 ## Using the charts
 - **Phone:** touch a chart and slide sideways to read values; swipe up or down to scroll the page as usual. Pinch to zoom in time, and double-tap or press **Reset zoom** to go back.

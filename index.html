@@ -437,6 +437,7 @@ a:hover{text-decoration:underline}
     <button class="tab-btn" role="tab" onclick="switchTab('mw10b')" id="tab-mw10b"><span class="ts pending" id="ts-mw10b"></span>MW-10B</button>
     <button class="tab-btn" role="tab" onclick="switchTab('mw13b')" id="tab-mw13b"><span class="ts pending" id="ts-mw13b"></span>MW-13B</button>
     <button class="tab-btn" role="tab" onclick="switchTab('mw16ar')" id="tab-mw16ar"><span class="ts pending" id="ts-mw16ar"></span>MW-16AR</button>
+    <button class="tab-btn" role="tab" onclick="switchTab('mw19ar')" id="tab-mw19ar"><span class="ts pending" id="ts-mw19ar"></span>MW-19AR</button>
     <span class="tab-sep" aria-hidden="true"></span>
     <button class="tab-btn" role="tab" onclick="switchTab('lora-gateway')" id="tab-lora-gateway"><span class="ts pending" id="ts-lora-gateway"></span>Gateway</button>
     <button class="tab-btn" role="tab" onclick="switchTab('barometer')" id="tab-barometer"><span class="ts pending" id="ts-barometer"></span>Barometer</button>
@@ -577,6 +578,7 @@ a:hover{text-decoration:underline}
 <div class="page" id="page-mw10b"></div>
 <div class="page" id="page-mw13b"></div>
 <div class="page" id="page-mw16ar"></div>
+<div class="page" id="page-mw19ar"></div>
 <div class="page" id="page-mw24"></div>
 <div class="page" id="page-lora-gateway"></div>
 <div class="page" id="page-barometer"></div>
@@ -719,13 +721,13 @@ a:hover{text-decoration:underline}
 <script>
 'use strict';
 // ══════════════════════════════════════════════════════════
-//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.5.0
+//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.6.0
 //  Phone-first build published on GitHub Pages (also works on tablets and desktops).
 //  The desktop build (with the 3D view) is a separate file; the water-level calculation
 //  and the WELLS / BARO configuration below must stay identical in both.
 // ══════════════════════════════════════════════════════════
-const APP_VERSION = '7.5.0';
-const APP_BUILD   = '2026-12-19';
+const APP_VERSION = '7.6.0';
+const APP_BUILD   = '2026-12-24';
 const EMBEDDED_API_TOKEN = ''; // must stay empty here — never commit a token to the public repo
 
 const API_URL       = 'https://data.geokon.com/';
@@ -899,7 +901,7 @@ const WELLS_ALL = [
   },
 
   // ══════════════════════════════════════════════════════════
-  //  NEW MONITORING POINTS (added Nov 2026; MW-10A/B, MW-13B, MW-16AR installed Dec 2026)
+  //  NEW MONITORING POINTS (added Nov 2026; MW-10A/B, MW-13B, MW-16AR, MW-19AR installed Dec 2026)
   //
   //  A well is shown as "Planned" until it has: sensorId + A, B, K, at least one deployment,
   //  and at least one calibration. Fill those in and it goes live by itself — there is no flag to flip.
@@ -992,14 +994,20 @@ const WELLS_ALL = [
     loggerPlan:'Own single-channel LoRa logger (planned spring/summer 2027)',
     plannedNote:'Typically artesian: the water level can stand above the top of casing, so depth to water will read negative (shown as head above the casing). The surveyed transducer port on the sealed wellhead is at 2,573.59 ft. MW-16AR and MW-16B are about 100 ft apart.',
     deployments:[], calibrations:[], manual:[], qa:[] },
-  { id:'mw19a', name:'MW-19A', shortName:'MW-19A', color:'#fdba74', minePool:false, site:'MW-19', unit:'Alluvial',
+  { id:'mw19ar', name:'MW-19AR', shortName:'MW-19AR', color:'#fdba74', minePool:false, site:'MW-19', unit:'Alluvial',
     sensorId:'2650359', sensorModel:'4500S-350 kPa', ratedKPa:350, A:2.208e-8, B:-0.08953, K:-0.1249,
-    toic:3027.81, wellDepth:null, cableFt:65, tempFallback:10.5,
+    toic:3027.81, wellDepth:37.56, cableFt:65, tempFallback:10.5,
     lat:42.8492099, lng:-123.3848525,
     deployments:[ { loggerId:'2659487', ch:1, from:'2026-12-04T22:00:00Z', to:null, label:'LoRa endpoint 2659487 · ch 1', kind:'lora', viaGateway:true } ],
-    // calibrations stays empty until the field form arrives (zero reading, cable depth, paired manual reading)
-    calibrations:[], manual:[], qa:[],
-    plannedNote:'The logger has reported since 4 Dec 2026, but the installation field form (field zero, sensor depth and paired manual readings) has not been received, so water levels cannot be computed yet. Factory zero 8572 digits at 23.8 °C, 988.7 mbar.' },
+    calibrations:[
+      { from:null, R0:8669.10, T0:3.8, P0:89.860, sensorElev:2993.17, zeroDate:'2026-12-03 15:56 PST', zeroBy:'Paragon',
+        basis:'Anchored to manual readings 4 Dec 2026 14:11 and 14:21 PST (17.21 ft). Cable mark 35.56 ft below TOIC would put the sensor 0.92 ft lower. Surveyed as “Monitoring Well 19A”.' },
+    ],
+    manual:[
+      { t:'2026-12-04T22:11:00Z', dtw:17.21, note:'Installation paired reading (Paragon)' },
+      { t:'2026-12-04T22:21:00Z', dtw:17.21, note:'Installation paired reading (Paragon)' },
+    ],
+    qa:[] },
   { id:'mw19b', name:'MW-19B', shortName:'MW-19B', color:'#f97316', minePool:false, site:'MW-19', unit:'Bedrock',
     sensorId:null, sensorModel:null, ratedKPa:null, A:null, B:null, K:null,
     toic:3028.11, wellDepth:null, cableFt:null, tempFallback:9.0,
@@ -1025,7 +1033,7 @@ const WELLS = WELLS_ALL.filter(w=>w.archived || wellReady(w));
 const GATEWAY = {
   id:'lora-gateway', name:'LoRa Cellular Gateway', shortName:'Gateway', color:'#3b9edd',
   loggerId:'2621054', model:'8910-GTW-LTM', imei:'359671680007155', network:'LoRa (US915, star) → LTE-M',
-  lat:42.85153649037212, lng:-123.38471596335933, serves:['mw8r','mw10a','mw10b','mw13b','mw16ar'], since:'2026-05-07T00:00:00Z',
+  lat:42.85153649037212, lng:-123.38471596335933, serves:['mw8r','mw10a','mw10b','mw13b','mw16ar','mw19ar'], since:'2026-05-07T00:00:00Z',
 };
 
 // Pre-parse times
