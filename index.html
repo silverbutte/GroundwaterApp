@@ -437,7 +437,7 @@ a:hover{text-decoration:underline}
       <button class="icon-btn" id="fullscreenBtn" type="button" onclick="toggleFullscreen()" title="Full screen" aria-label="Full screen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
   </div>
-  <div id="alertBanner" role="alert">Mine pool is at or above the Silver Butte Adit alert level (3,370 ft)</div>
+  <div id="alertBanner" role="alert">Mine pool is at or above the Silver Butte Adit alert level (<span data-alert-ft></span>)</div>
   <nav class="tab-bar" id="mainTabBar" role="tablist" aria-label="Sections">
     <button class="tab-btn active" role="tab" aria-selected="true" onclick="switchTab('home')" id="tab-home">Overview</button>
     <button class="tab-btn" role="tab" onclick="switchTab('mw8r')" id="tab-mw8r"><span class="ts pending" id="ts-mw8r"></span>MW-8R</button>
@@ -732,18 +732,19 @@ a:hover{text-decoration:underline}
 <script>
 'use strict';
 // ══════════════════════════════════════════════════════════
-//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.6.1
+//  FORMOSA MINE GROUNDWATER MONITOR — MOBILE / PUBLIC BUILD v7.6.2
 //  Phone-first build published on GitHub Pages (also works on tablets and desktops).
 //  The desktop build (with the 3D view) is a separate file; the water-level calculation
 //  and the WELLS / BARO configuration below must stay identical in both.
 // ══════════════════════════════════════════════════════════
-const APP_VERSION = '7.6.1';
+const APP_VERSION = '7.6.2';
 const APP_BUILD   = '2026-12-24';
 const EMBEDDED_API_TOKEN = ''; // must stay empty here — never commit a token to the public repo
 
 const API_URL       = 'https://data.geokon.com/';
 const API_TOKEN_KEY = 'mine_pool_monitor_geokon_api_token';
-const ALERT_ELEV    = 3370.0;              // Silver Butte Adit outflow, ft NAVD88
+const ALERT_ELEV    = 3364.0;              // Silver Butte Adit (SBA) outflow, ft NAVD88 (refined Dec 2026). Alerts, lines and labels follow this value.
+const ALERT_FT      = ALERT_ELEV.toLocaleString('en-US')+' ft';
 const OFFLINE_MS    = 24 * 3600 * 1000;
 const REFRESH_MS    = 10 * 60 * 1000;
 const MULT          = 0.334553;             // kPa → ft of fresh water
@@ -1026,7 +1027,7 @@ const WELLS_ALL = [
     loggerPlan:'Channel 2 of the MW-19 multi-channel LoRa logger 2659487 (planned spring/summer 2027)',
     deployments:[], calibrations:[], manual:[], qa:[] },
   // Pressure sensor on the new horizontal drain near the Silver Butte Adit. Not a well: no TOIC or depth to water.
-  // (minePool stays false until it is decided whether this sensor should drive the 3,370 ft alert.)
+  // (minePool stays false until it is decided whether this sensor should drive the SBA alert.)
   { id:'sbadrain', name:'SBA Drain Line', shortName:'SBA Drain', color:'#ff6fc8', minePool:false, kind:'drain', unit:'Drain line',
     sensorId:null, sensorModel:null, ratedKPa:null, A:null, B:null, K:null,
     toic:null, wellDepth:null, cableFt:null, tempFallback:9.0,
@@ -1551,8 +1552,8 @@ function renderHomeHero(){
       :online?'<span class="chip ok"><span class="ts online"></span>Live</span>'
       :'<span class="chip warn"><span class="ts offline"></span>Offline</span>';
     val=`${fmtNum(l.elev,2)}<small>ft NAVD88</small>`;
-    line=margin>0?`<strong>${fmtNum(margin,2)} ft below</strong> the Silver Butte Adit alert level (3,370 ft)`
-      :`<strong>${fmtNum(-margin,2)} ft above</strong> the Silver Butte Adit alert level (3,370 ft)`;
+    line=margin>0?`<strong>${fmtNum(margin,2)} ft below</strong> the Silver Butte Adit alert level (${ALERT_FT})`
+      :`<strong>${fmtNum(-margin,2)} ft above</strong> the Silver Butte Adit alert level (${ALERT_FT})`;
     stats=stat('Last reading',fmtAge(l.t),new Intl.DateTimeFormat('en-US',{timeZone:TZ,weekday:'short',hour:'numeric',minute:'2-digit'}).format(l.t))
       +stat('7-day trend',tr7!=null?fmtSigned(tr7,2)+' ft/d':'—',tr7==null?'not enough data':Math.abs(tr7)<0.02?'steady':tr7>0?'rising':'falling')
       +stat('Depth to water',fmtNum(l.dtw,2)+' ft','below casing');
@@ -1781,7 +1782,7 @@ function renderWellPage(well){
       <div class="metric-sub">${headPct!=null?fmtNum(headPct,0)+'% of the '+well.ratedKPa+' kPa rating':''}</div></div>
     ${well.minePool&&!well.archived?`<div class="metric-item"><div class="metric-label">Below alert level</div>
       <div class="metric-val ${alert?'alert-val':''}">${margin!=null?fmtNum(margin,2):'—'}<span class="metric-unit">ft</span></div>
-      <div class="metric-sub">Alert at 3,370 ft${tr7!=null?` · 7-day trend ${fmtSigned(tr7,2)} ft/day`:''}${daysTo!=null?` · about ${Math.round(daysTo)} days at this rate`:''}</div></div>`:''}
+      <div class="metric-sub">Alert at ${ALERT_FT}${tr7!=null?` · 7-day trend ${fmtSigned(tr7,2)} ft/day`:''}${daysTo!=null?` · about ${Math.round(daysTo)} days at this rate`:''}</div></div>`:''}
   </div>`;
 
   const thrBtn = well.minePool ? `<button type="button" class="thr-toggle ${UI.thr[well.id]?'':'off'}" aria-pressed="${!!UI.thr[well.id]}" onclick="toggleThreshold('${well.id}')">Alert line</button>` : '';
@@ -1805,7 +1806,7 @@ function renderWellPage(well){
       </div>
     </div>
     ${well.minePool&&!well.archived?`<div class="inline-alert ${alert?'show':''}"><div class="inline-alert-label">Silver Butte Adit alert</div>
-      <div class="inline-alert-body">Water surface is at <strong>${l?fmtNum(l.elev,2):'—'} ft</strong>, at or above the Silver Butte Adit outflow elevation of <strong>3,370.00 ft</strong>.</div></div>`:''}
+      <div class="inline-alert-body">Water surface is at <strong>${l?fmtNum(l.elev,2):'—'} ft</strong>, at or above the Silver Butte Adit outflow elevation of <strong>${fmtNum(ALERT_ELEV,2)} ft</strong>.</div></div>`:''}
     ${notices}
     ${metrics}
     <div class="chart-controls" style="margin:0 0 12px">${rangeButtons(r=>`setWellRange('${well.id}','${r}')`,range).replace('seg grow','seg fill')}</div>
@@ -1825,7 +1826,7 @@ function renderWellPage(well){
   const markers=well.toic==null||base==null?[]:well.manual.map(m=>({t:m._t,v:mval(m),label:`Manual reading: ${fmtNum(m.dtw,2)} ft depth to water = ${fmtNum(well.toic-m.dtw,2)} ft${m._win?' (time not recorded)':''}`,color:'#ffffff'})).filter(m=>m.t>=t0);
   drawTimeChart(ids.elev,{series:elevSeries,unit:'ft',dec:2,yLabel:WMODES[mode].yLabel,domainStart:t0,domainEnd:now,ariaLabel:well.name+' '+WMODES[mode].title.toLowerCase(),
     signed:mode==='change', invertY:mode==='dtw', ...rainOpts(),
-    threshold:(mode==='elev'&&well.minePool&&UI.thr[well.id])?{v:ALERT_ELEV,label:'3,370 ft alert level'}:null,
+    threshold:(mode==='elev'&&well.minePool&&UI.thr[well.id])?{v:ALERT_ELEV,label:`${ALERT_FT} alert level`}:null,
     markers, events:wellEvents(well).filter(e=>e.t>=t0), tipExtra:o=>tipExtraForObs(well,o)});
   drawDailyBars(ids.delta, dailyChange(vis), well.color);
   const isF=tUnit==='F';
@@ -2637,7 +2638,7 @@ function drawHomeElevChart(){
   }
   drawTimeChart('home-elev-chart',{series,unit:M.unit,dec:2,yLabel:M.yLabel,legend:true,hiddenSet:UI.homeHidden,height:wrap.clientWidth<560?270:300,
     signed:mode==='change', invertY:mode==='dtw', domainStart:t0, domainEnd:Date.now(), ariaLabel:M.title+', all wells', ...rainOpts(),
-    threshold:(mode==='elev'&&UI.homeThr)?{v:ALERT_ELEV,label:'3,370 ft alert level'}:null});
+    threshold:(mode==='elev'&&UI.homeThr)?{v:ALERT_ELEV,label:`${ALERT_FT} alert level`}:null});
 }
 
 // ══════════════════════════════════════════════════════════
@@ -2948,6 +2949,7 @@ function ensureMap(){
 }
 
 function init(){
+  document.querySelectorAll('[data-alert-ft]').forEach(el=>el.textContent=ALERT_FT);
   document.querySelectorAll('[data-app-version]').forEach(el=>el.textContent=`v${APP_VERSION} · ${APP_BUILD}`);
   if(!window.d3){
     document.getElementById('homeHero').innerHTML='<div class="notice warn" style="margin-top:16px"><strong>Could not load the chart library.</strong> Check your connection and reload the page.</div>';
